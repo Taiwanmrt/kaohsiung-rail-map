@@ -1,0 +1,126 @@
+/** Kaohsiung Rail Map — TDX live arrival proxy (Cloudflare Workers).
+ * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
+ * No API credentials should ever be copied into the GitHub Pages index.html.
+ * Endpoints: /health and /arrivals?mode=mrt|lrt&station=R8|C8
+ * This first version supports KRTC MRT and KLRT light rail only.
+ */
+const ORIGIN = 'https://taiwanmrt.github.io';
+const TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
+const API_ROOT = 'https://tdx.transportdata.tw/api/basic/v2/Rail/Metro/LiveBoard/';
+let tokenCache = null;
+function headers(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin === ORIGIN ? ORIGIN : ORIGIN,
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'public, max-age=30',
+    'Vary': 'Origin'
+  };
+}
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {status, headers: headers()});
+}
+async function accessToken(env) {
+  if (tokenCache && Date.now() < tokenCache.expiresAt) return tokenCache.value;
+  const resp = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: env.TDX_CLIENT_ID,
+      client_secret: env.TDX_CLIENT_SECRET
+    }).toString()
+  });
+  if (!resp.ok) throw new Error('TDX authentication failed: HTTP ' + resp.status);
+  const body = await resp.json();
+  if (!body.access_token) throw new Error('TDX did not provide an access token');
+  tokenCache = {
+    value: body.access_token,
+    expiresAt: Date.now() + Math.max(30, (Number(body.expires_in) || 300) - 90) * 1000
+  };
+  return tokenCache.value;
+}
+
+// TRA: station LiveBoard provides scheduled arrival/departure plus delay, not
+// a live countdown. Convert safely in Asia/Taipei and label it an estimate.
+const TRA_STATIONS={"T-DH": "4290", "T-LZ": "4300", "T-GANG": "4310", "T-QT": "4320", "T-NZ": "4330", "T-XZY": "4340", "T-ZY": "4350", "T-NW": "4360", "T-MF": "4370", "T-GS": "4380", "T-SK": "4390", "T-KH": "4400", "T-MZ": "4410", "T-ST": "4420", "T-ZYI": "4430", "T-FS": "4440", "T-HZ": "4450", "T-JQT": "4460"};
+function taipeiTimeMinutes(value){
+ if(!/^\d{1,2}:\d{2}(?::\d{2})?$/.test(String(value||'')))return null;
+ const [h,m]=value.split(':').map(Number);
+ if(h>23||m>59)return null;
+ const nowParts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+ const get=(k)=>Number(nowParts.find(p=>p.type===k)?.value||0);
+ const now=get('hour')*60+get('minute');
+ let minutes=h*60+m-now;
+ if(minutes < -720)minutes+=1440; // midnight crossing
+ return minutes;
+}
+function normalizeTRA(row){
+ const time=row.ScheduledDepartureTime||row.ScheduledArrivalTime;
+ const delayRaw=Number(row.DelayTime);
+ const delay=Number.isFinite(delayRaw)?Math.max(0,delayRaw):null;
+ const scheduledMinutes=taipeiTimeMinutes(time);
+ const min=scheduledMinutes===null?null:scheduledMinutes+(delay||0);
+ const dest=row.EndingStationName||row.DestinationStationName||{};
+ const trainType=row.TrainTypeName||{};
+ return {
+   station:row.StationID, trainNo:String(row.TrainNo||''),
+   destination:dest.En||dest.Zh_tw||row.EndingStationID||null,
+   destinationZh:dest.Zh_tw||null,
+   direction:row.Direction??null,
+   scheduled:String(time||'').slice(0,5),
+   delayMinutes:delay,
+   platform:row.Platform||null,
+   trainType:trainType.En||trainType.Zh_tw||null,
+   minutes:min===null?null:Math.ceil(min),
+   updated:row.UpdateTime||row.SrcUpdateTime||null
+ };
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: headers()});
+    if (request.method !== 'GET') return json({error:'Method not allowed'},405);
+    const u = new URL(request.url);
+    if (u.pathname === '/health') return json({ok:true, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health or /arrivals'},404);
+    const mode = u.searchParams.get('mode');
+    const station = (u.searchParams.get('station') || '').toUpperCase();
+    if (!['mrt','lrt','tra'].includes(mode)) return json({error:'mode must be mrt, lrt or tra'},400);
+    if (!(/^(R(?:K1|\d{1,2}A?)|O(?:T1|\d{1,2})|C(?:\d{1,2}A?))$/.test(station)||Object.hasOwn(TRA_STATIONS,station)))
+      return json({error:'Invalid station code'},400);
+    if ((mode === 'mrt' && !/^(R|O)/.test(station)) || (mode === 'lrt' && !station.startsWith('C')) || (mode === 'tra' && !Object.hasOwn(TRA_STATIONS,station)))
+      return json({error:'Station does not match mode'},400);
+    if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
+    try {
+      const api = mode === 'tra'
+        ? new URL('https://tdx.transportdata.tw/api/basic/v2/Rail/TRA/LiveBoard/Station/'+TRA_STATIONS[station])
+        : new URL(API_ROOT + (mode === 'mrt' ? 'KRTC' : 'KLRT'));
+      if(mode !== 'tra')api.searchParams.set('$filter', `StationID eq '${station}'`);
+      api.searchParams.set('$format','JSON');
+      const resp = await fetch(api.toString(), {
+        headers: {Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},
+        cf: {cacheTtl:30, cacheEverything:true}
+      });
+      if (!resp.ok) return json({error:'TDX returned HTTP '+resp.status},502);
+      const rows = await resp.json();
+      if (!Array.isArray(rows)) return json({error:'Unexpected response format from TDX'},502);
+      const arrivals = rows.filter(row => String(row.StationID || '').toUpperCase() === (mode === 'tra' ? TRA_STATIONS[station] : station))
+        .map(row => mode === 'tra' ? normalizeTRA(row) : ({
+          station: row.StationID,
+          destination: row.DestinationStationName?.En || row.DestinationStationName?.Zh_tw || row.DestinationStationID || null,
+          destinationZh: row.DestinationStationName?.Zh_tw || null,
+          direction: row.Direction ?? null,
+          minutes: Number.isFinite(Number(row.EstimateTime)) && Number(row.EstimateTime) >= 0 ? Number(row.EstimateTime) : null,
+          updated: row.UpdateTime || row.SrcUpdateTime || null
+        }))
+        .filter(a => a.minutes !== null && (mode !== 'tra' || (a.minutes <= 120 && a.minutes >= 0)))
+        .sort((a,b) => a.minutes-b.minutes)
+        .slice(0, 8);
+      return json({mode,station,source:'TDX',retrievedAt:new Date().toISOString(),arrivals});
+    } catch (err) {
+      return json({error:'Arrival data temporarily unavailable'},503);
+    }
+  }
+};
