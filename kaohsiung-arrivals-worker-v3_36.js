@@ -2,8 +2,8 @@
 /** Kaohsiung Rail Map — TDX live arrival proxy (Cloudflare Workers).
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
- * Endpoints: /health and /arrivals?mode=mrt|lrt&station=R8|C8
- * This first version supports KRTC MRT and KLRT light rail only.
+ * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops
+ * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
 const TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
@@ -79,13 +79,56 @@ function normalizeTRA(row){
  };
 }
 
+// Verify the stop order of a specific TRA service, not merely its destination.
+// TDX daily timetable must include both the boarding and transfer/arrival stop.
+// When the timetable is unavailable or ambiguous, report unverified (never guess).
+const TRA_TIMETABLE_ROOT='https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/DailyTrainTimetable/';
+function todayTaipei(){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const get=t=>parts.find(p=>p.type===t)?.value||'';
+ return get('year')+'-'+get('month')+'-'+get('day');
+}
+async function verifyStops(env,u){
+ const trainNo=u.searchParams.get('trainNo')||'';
+ const origin=u.searchParams.get('origin')||'';
+ const target=u.searchParams.get('target')||'';
+ if(!/^\d{1,6}$/.test(trainNo)||!Object.hasOwn(TRA_STATIONS,origin)||!Object.hasOwn(TRA_STATIONS,target)||origin===target)
+  return json({error:'Invalid train or station identifiers'},400);
+ const today=todayTaipei();
+ // Date is explicit in the response; live boards refer to today's services.
+ const api=new URL(TRA_TIMETABLE_ROOT+'Today/TrainNo/'+trainNo);
+ api.searchParams.set('$format','JSON');
+ try{
+  const resp=await fetch(api.toString(),{headers:{Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},cf:{cacheTtl:600,cacheEverything:true}});
+  if(!resp.ok)return json({status:'unverified',reason:'TDX timetable unavailable',trainNo,date:today});
+  const data=await resp.json();
+  const list=Array.isArray(data)?data:Array.isArray(data?.TrainTimetables)?data.TrainTimetables:[];
+  const original=TRA_STATIONS[origin],destination=TRA_STATIONS[target];
+  const outcomes=[];
+  for(const entry of list){
+   const no=String(entry.TrainInfo?.TrainNo||entry.TrainNo||'');if(no!==trainNo)continue;
+   const stops=entry.StopTimes||entry.TrainTimetable?.StopTimes||[];
+   if(!Array.isArray(stops)||!stops.length)continue;
+   const ids=stops.map(x=>String(x.StationID||''));
+   const i=ids.indexOf(original),j=ids.indexOf(destination);
+   if(i>=0)outcomes.push(j>i?'confirmed':'not_stopping');
+  }
+  const status=outcomes.length&&outcomes.every(x=>x==='confirmed')?'confirmed':outcomes.length&&outcomes.every(x=>x==='not_stopping')?'not_stopping':'unverified';
+  return json({status,trainNo,date:today,origin,target,source:'TDX TRA daily train timetable'});
+ }catch{return json({status:'unverified',reason:'TDX timetable request failed',trainNo,date:today})}
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: headers()});
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
     const u = new URL(request.url);
     if (u.pathname === '/health') return json({ok:true, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
-    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health or /arrivals'},404);
+    if (u.pathname === '/train-stops') {
+      if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
+      return verifyStops(env,u);
+    }
+    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals or /train-stops'},404);
     const mode = u.searchParams.get('mode');
     const station = (u.searchParams.get('station') || '').toUpperCase();
     if (!['mrt','lrt','tra'].includes(mode)) return json({error:'mode must be mrt, lrt or tra'},400);
