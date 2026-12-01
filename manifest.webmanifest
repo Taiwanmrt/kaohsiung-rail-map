@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Kaohsiung Rail Map",
+  "short_name": "Kaohsiung Rail",
+  "description": "Interactive rail map and route planner for Kaohsiung MRT, LRT and TRA.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf8f6",
+  "theme_color": "#f2f6ff",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
