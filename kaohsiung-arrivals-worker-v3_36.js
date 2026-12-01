@@ -2,7 +2,7 @@
 /** Kaohsiung Rail Map — TDX live arrival proxy (Cloudflare Workers).
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
- * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops
+ * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -66,7 +66,7 @@ function normalizeTRA(row){
  const dest=row.EndingStationName||row.DestinationStationName||{};
  const trainType=row.TrainTypeName||{};
  return {
-   station:row.StationID, trainNo:String(row.TrainNo||''),
+   sourceType:'live', station:row.StationID, trainNo:String(row.TrainNo||''),
    destination:dest.En||dest.Zh_tw||row.EndingStationID||null,
    destinationZh:dest.Zh_tw||null,
    direction:row.Direction??null,
@@ -118,17 +118,63 @@ async function verifyStops(env,u){
  }catch{return json({status:'unverified',reason:'TDX timetable request failed',trainNo,date:today})}
 }
 
+
+// Optional on-demand scheduled TRA departures. Never label these as live.
+// Endpoint is queried only when the user expands "See more trains".
+const TRA_STATION_TIMETABLE='https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/DailyStationTimetable/Today/Station/';
+function namedField(value){return typeof value==='string'?value:(value?.En||value?.Zh_tw||'')}
+function trainScheduleRows(data,stationId){
+  // TDX v3 can wrap a station timetable in an array or a named collection.
+  const roots=Array.isArray(data)?data:Array.isArray(data?.StationTimetables)?data.StationTimetables:Array.isArray(data?.DailyStationTimetables)?data.DailyStationTimetables:Array.isArray(data?.TrainTimetables)?[{StationID:stationId,TrainTimetables:data.TrainTimetables}]:[];
+  const out=[];
+  for(const root of roots){
+    if(root.StationID&&String(root.StationID)!==stationId)continue;
+    const rows=root.TrainTimetables||root.Timetables||root.TimeTables||root.DailyStationTimetables||[];
+    if(!Array.isArray(rows))continue;
+    for(const entry of rows){
+      const info=entry.TrainInfo||entry.TrainTimetable?.TrainInfo||entry;
+      const stop=entry.StopTime||entry.StationStopTime||entry;
+      const trainNo=String(info.TrainNo||entry.TrainNo||'');
+      const scheduled=String(stop.DepartureTime||stop.ArrivalTime||entry.DepartureTime||entry.ArrivalTime||'').slice(0,5);
+      const minutes=taipeiTimeMinutes(scheduled);
+      if(!/^\d{1,6}$/.test(trainNo)||minutes===null||minutes<0||minutes>720)continue;
+      const dest=info.EndingStationName||info.DestinationStationName||entry.EndingStationName||{};
+      out.push({station:stationId,trainNo,destination:namedField(dest)||null,destinationZh:dest?.Zh_tw||null,
+        direction:info.Direction??entry.Direction??null,scheduled,delayMinutes:null,platform:stop.Platform||null,
+        trainType:namedField(info.TrainTypeName)||null,minutes,sourceType:'schedule',updated:null});
+    }
+  }
+  return out.sort((a,b)=>a.minutes-b.minutes);
+}
+async function scheduledDepartures(env,u){
+ const station=(u.searchParams.get('station')||'').toUpperCase();
+ if(!Object.hasOwn(TRA_STATIONS,station))return json({error:'Invalid TRA station'},400);
+ const code=TRA_STATIONS[station];
+ const api=new URL(TRA_STATION_TIMETABLE+code);
+ api.searchParams.set('$format','JSON');
+ try{
+  const response=await fetch(api.toString(),{headers:{Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},cf:{cacheTtl:300,cacheEverything:true}});
+  if(!response.ok)return json({station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:[],available:false,reason:'TDX timetable HTTP '+response.status});
+  const body=await response.json();
+  return json({station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:trainScheduleRows(body,code).slice(0,24),available:true});
+ }catch{return json({station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:[],available:false,reason:'Timetable temporarily unavailable'});}
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: headers()});
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
     const u = new URL(request.url);
     if (u.pathname === '/health') return json({ok:true, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/departures') {
+      if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
+      return scheduledDepartures(env,u);
+    }
     if (u.pathname === '/train-stops') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return verifyStops(env,u);
     }
-    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals or /train-stops'},404);
+    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals, /train-stops or /departures'},404);
     const mode = u.searchParams.get('mode');
     const station = (u.searchParams.get('station') || '').toUpperCase();
     if (!['mrt','lrt','tra'].includes(mode)) return json({error:'mode must be mrt, lrt or tra'},400);
