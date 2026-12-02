@@ -2,7 +2,7 @@
 /** Kaohsiung Rail Map — TDX live arrival proxy (Cloudflare Workers).
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
- * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures
+ * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -160,12 +160,75 @@ async function scheduledDepartures(env,u){
  }catch{return json({station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:[],available:false,reason:'Timetable temporarily unavailable'});}
 }
 
+
+// v3.41.0: Official TDX geometry for one selected Kaohsiung bus direction.
+// Bus stop coordinates must never be represented as road-accurate geometry.
+const BUS_SHAPE_ROOT='https://tdx.transportdata.tw/api/basic/v2/Bus/Shape/City/Kaohsiung';
+function parseTDXGeometry(wkt){
+ const text=String(wkt||'').trim();
+ if(!/^\s*(?:MULTI)?LINESTRING\s*(?:Z|M|ZM)?\s*\(/i.test(text))return [];
+ const raw=text.slice(text.indexOf('('));
+ // The TDX Shape format uses WKT longitude,latitude coordinates.
+ const chunks=/^\s*MULTILINESTRING/i.test(text)?raw.replace(/^\s*\(+|\)+\s*$/g,'').split(/\)\s*,\s*\(/):[raw.replace(/^\s*\(+|\)+\s*$/g,'')];
+ const lines=[];
+ for(const chunk of chunks){
+  const pts=[];
+  for(const item of chunk.split(',')){
+   const val=item.trim().split(/\s+/);const lon=Number(val[0]),lat=Number(val[1]);
+   if(Number.isFinite(lon)&&Number.isFinite(lat)&&lon>119.4&&lon<121.5&&lat>21.7&&lat<23.8){
+    const previous=pts.at(-1);if(!previous||previous[0]!==lat||previous[1]!==lon)pts.push([lat,lon]);
+   }
+  }
+  if(pts.length>=2){
+   // Keep curves usable while bounding the response and client memory.
+   const stride=Math.max(1,Math.ceil(pts.length/2400));
+   const down=pts.filter((_,i)=>i%stride===0);if(down.at(-1)!==pts.at(-1))down.push(pts.at(-1));
+   lines.push(down);
+  }
+ }
+ return lines;
+}
+async function selectedBusShape(env,u){
+ const uid=String(u.searchParams.get('uid')||'').trim();
+ const sub=String(u.searchParams.get('sub')||'').trim();
+ const name=String(u.searchParams.get('name')||'').trim();
+ const direction=String(u.searchParams.get('direction')??'').trim();
+ if(!/^[A-Za-z0-9_-]{3,36}$/.test(uid)||sub.length>40||name.length>65||!/^(?:0|1|2|)$/.test(direction))return json({error:'Invalid bus route identifiers'},400);
+ if(!name)return json({available:false,reason:'Bus route name unavailable',lines:[]});
+ try{
+  const api=new URL(BUS_SHAPE_ROOT+'/'+encodeURIComponent(name));
+  api.searchParams.set('$format','JSON');
+  const resp=await fetch(api.toString(),{headers:{Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},cf:{cacheTtl:3600,cacheEverything:true}});
+  if(!resp.ok)return json({available:false,reason:'TDX bus shape HTTP '+resp.status,lines:[]});
+  const data=await resp.json();
+  const rows=Array.isArray(data)?data:Array.isArray(data?.Shapes)?data.Shapes:[];
+  const matches=rows.filter(r=>{
+   const rowUID=String(r.RouteUID||'');const subUID=String(r.SubRouteUID||'');
+   const d=String(r.Direction??'');
+   return rowUID===uid && (!sub||!subUID||subUID===sub) && (!direction||!d||d===direction);
+  });
+  // Never claim a shape for a different direction as the selected one.
+  const exact=matches.filter(r=>!sub||String(r.SubRouteUID||'')===sub);
+  const selected=exact.length?exact:matches;
+  const lines=[];
+  for(const item of selected.slice(0,4)){
+   const wkt=item.Geometry||item.ShapeGeometry||item.GeometryWKT||'';
+   lines.push(...parseTDXGeometry(wkt));
+  }
+  return json({available:!!lines.length,source:'TDX Bus Shape City Kaohsiung',routeUID:uid,subRouteUID:sub,direction,lines,reason:lines.length?'':'No matching route geometry'});
+ }catch(e){return json({available:false,reason:'TDX bus geometry temporarily unavailable',lines:[]})}
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: headers()});
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
     const u = new URL(request.url);
     if (u.pathname === '/health') return json({ok:true, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/bus-shape') {
+      if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
+      return selectedBusShape(env,u);
+    }
     if (u.pathname === '/departures') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return scheduledDepartures(env,u);
@@ -174,7 +237,7 @@ export default {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return verifyStops(env,u);
     }
-    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals, /train-stops or /departures'},404);
+    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals, /train-stops or /departures or /bus-shape'},404);
     const mode = u.searchParams.get('mode');
     const station = (u.searchParams.get('station') || '').toUpperCase();
     if (!['mrt','lrt','tra'].includes(mode)) return json({error:'mode must be mrt, lrt or tra'},400);
@@ -214,3 +277,38 @@ export default {
     }
   }
 };
+LIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
+      return verifyStops(env,u);
+    }
+    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals, /train-stops or /departures'},404);
+    const mode = u.searchParams.get('mode');
+    const station = (u.searchParams.get('station') || '').toUpperCase();
+    if (!['mrt','lrt','tra'].includes(mode)) return json({error:'mode must be mrt, lrt or tra'},400);
+    if (!(/^(R(?:K1|\d{1,2}A?)|O(?:T1|\d{1,2})|C(?:\d{1,2}A?))$/.test(station)||Object.hasOwn(TRA_STATIONS,station)))
+      return json({error:'Invalid station code'},400);
+    if ((mode === 'mrt' && !/^(R|O)/.test(station)) || (mode === 'lrt' && !station.startsWith('C')) || (mode === 'tra' && !Object.hasOwn(TRA_STATIONS,station)))
+      return json({error:'Station does not match mode'},400);
+    if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
+    try {
+      const api = mode === 'tra'
+        ? new URL('https://tdx.transportdata.tw/api/basic/v2/Rail/TRA/LiveBoard/Station/'+TRA_STATIONS[station])
+        : new URL(API_ROOT + (mode === 'mrt' ? 'KRTC' : 'KLRT'));
+      if(mode !== 'tra')api.searchParams.set('$filter', `StationID eq '${station}'`);
+      api.searchParams.set('$format','JSON');
+      const resp = await fetch(api.toString(), {
+        headers: {Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},
+        cf: {cacheTtl:30, cacheEverything:true}
+      });
+      if (!resp.ok) return json({error:'TDX returned HTTP '+resp.status},502);
+      const rows = await resp.json();
+      if (!Array.isArray(rows)) return json({error:'Unexpected response format from TDX'},502);
+      const arrivals = rows.filter(row => String(row.StationID || '').toUpperCase() === (mode === 'tra' ? TRA_STATIONS[station] : station))
+        .map(row => mode === 'tra' ? normalizeTRA(row) : ({
+          station: row.StationID,
+          destination: row.DestinationStationName?.En || row.DestinationStationName?.Zh_tw || row.DestinationStationID || null,
+          destinationZh: row.DestinationStationName?.Zh_tw || null,
+          direction: row.Direction ?? null,
+          minutes: Number.isFinite(Number(row.EstimateTime)) && Number(row.EstimateTime) >= 0 ? Number(row.EstimateTime) : null,
+          updated: row.UpdateTime || row.SrcUpdateTime || null
+        }))
+        .filter(a => a.minutes !== null && (mode !== 'tra' || (a.minutes <= 120 && a.minutes >= 0))
