@@ -270,4 +270,3 @@ export default {
         }))
         .filter(a => a.minutes !== null && (mode !== 'tra' || (a.minutes <= 120 && a.minutes >= 0)))
         .sort((a,b) => a.minutes-b.minutes)
-        .slice(0, 8) 
