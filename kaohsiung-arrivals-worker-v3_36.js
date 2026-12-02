@@ -270,45 +270,4 @@ export default {
         }))
         .filter(a => a.minutes !== null && (mode !== 'tra' || (a.minutes <= 120 && a.minutes >= 0)))
         .sort((a,b) => a.minutes-b.minutes)
-        .slice(0, 8);
-      return json({mode,station,source:'TDX',retrievedAt:new Date().toISOString(),arrivals});
-    } catch (err) {
-      return json({error:'Arrival data temporarily unavailable'},503);
-    }
-  }
-};
-LIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
-      return verifyStops(env,u);
-    }
-    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals, /train-stops or /departures'},404);
-    const mode = u.searchParams.get('mode');
-    const station = (u.searchParams.get('station') || '').toUpperCase();
-    if (!['mrt','lrt','tra'].includes(mode)) return json({error:'mode must be mrt, lrt or tra'},400);
-    if (!(/^(R(?:K1|\d{1,2}A?)|O(?:T1|\d{1,2})|C(?:\d{1,2}A?))$/.test(station)||Object.hasOwn(TRA_STATIONS,station)))
-      return json({error:'Invalid station code'},400);
-    if ((mode === 'mrt' && !/^(R|O)/.test(station)) || (mode === 'lrt' && !station.startsWith('C')) || (mode === 'tra' && !Object.hasOwn(TRA_STATIONS,station)))
-      return json({error:'Station does not match mode'},400);
-    if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
-    try {
-      const api = mode === 'tra'
-        ? new URL('https://tdx.transportdata.tw/api/basic/v2/Rail/TRA/LiveBoard/Station/'+TRA_STATIONS[station])
-        : new URL(API_ROOT + (mode === 'mrt' ? 'KRTC' : 'KLRT'));
-      if(mode !== 'tra')api.searchParams.set('$filter', `StationID eq '${station}'`);
-      api.searchParams.set('$format','JSON');
-      const resp = await fetch(api.toString(), {
-        headers: {Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},
-        cf: {cacheTtl:30, cacheEverything:true}
-      });
-      if (!resp.ok) return json({error:'TDX returned HTTP '+resp.status},502);
-      const rows = await resp.json();
-      if (!Array.isArray(rows)) return json({error:'Unexpected response format from TDX'},502);
-      const arrivals = rows.filter(row => String(row.StationID || '').toUpperCase() === (mode === 'tra' ? TRA_STATIONS[station] : station))
-        .map(row => mode === 'tra' ? normalizeTRA(row) : ({
-          station: row.StationID,
-          destination: row.DestinationStationName?.En || row.DestinationStationName?.Zh_tw || row.DestinationStationID || null,
-          destinationZh: row.DestinationStationName?.Zh_tw || null,
-          direction: row.Direction ?? null,
-          minutes: Number.isFinite(Number(row.EstimateTime)) && Number(row.EstimateTime) >= 0 ? Number(row.EstimateTime) : null,
-          updated: row.UpdateTime || row.SrcUpdateTime || null
-        }))
-        .filter(a => a.minutes !== null && (mode !== 'tra' || (a.minutes <= 120 && a.minutes >= 0))
+        .slice(0, 8) 
