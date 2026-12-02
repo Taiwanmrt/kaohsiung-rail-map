@@ -270,3 +270,10 @@ export default {
         }))
         .filter(a => a.minutes !== null && (mode !== 'tra' || (a.minutes <= 120 && a.minutes >= 0)))
         .sort((a,b) => a.minutes-b.minutes)
+        .slice(0, 8);
+      return json({mode,station,source:'TDX',retrievedAt:new Date().toISOString(),arrivals});
+    } catch (err) {
+      return json({error:'Arrival data temporarily unavailable'},503);
+    }
+  }
+};
