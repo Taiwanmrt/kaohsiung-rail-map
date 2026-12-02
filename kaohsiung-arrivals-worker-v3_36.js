@@ -188,6 +188,44 @@ function parseTDXGeometry(wkt){
  }
  return lines;
 }
+// Additional official geographic view of TDX's Kaohsiung bus-route polylines.
+// This is not an inferred street-snapping service: only exact route/direction
+// matches from the published transport layer may be displayed as road geometry.
+const BUS_ARCGIS_LAYER='https://gist-arcgis.transportdata.tw/server/rest/services/Hosted/BusRouteLayer/FeatureServer/15/query';
+async function officialBusShapeFallback(uid,direction){
+ const api=new URL(BUS_ARCGIS_LAYER);
+ api.searchParams.set('where',"routeuid='"+uid+"' AND direction="+Number(direction));
+ api.searchParams.set('outFields','routeuid,direction,routenamezh_tw');
+ api.searchParams.set('returnGeometry','true');
+ api.searchParams.set('outSR','4326');
+ api.searchParams.set('f','json');
+ const resp=await fetch(api.toString(),{cf:{cacheTtl:3600,cacheEverything:true}});
+ if(!resp.ok)return {available:false,reason:'Official GIS HTTP '+resp.status,lines:[]};
+ const body=await resp.json();
+ if(body.error)return {available:false,reason:'Official GIS returned error '+(body.error.code||''),lines:[]};
+ const matches=(Array.isArray(body.features)?body.features:[]).filter(f=>
+  String(f.attributes?.routeuid||'')===uid && Number(f.attributes?.direction)===Number(direction));
+ const lines=[];
+ for(const feature of matches.slice(0,5)){
+  const paths=feature.geometry?.paths||[];
+  for(const path of paths){
+   if(!Array.isArray(path))continue;
+   const pts=[];
+   for(const xy of path){
+    const lon=Number(xy?.[0]),lat=Number(xy?.[1]);
+    if(Number.isFinite(lon)&&Number.isFinite(lat)&&lon>119.4&&lon<121.5&&lat>21.7&&lat<23.8)pts.push([lat,lon]);
+   }
+   if(pts.length>=2){
+    const stride=Math.max(1,Math.ceil(pts.length/2400));
+    const reduced=pts.filter((_,i)=>i%stride===0);
+    if(reduced.at(-1)!==pts.at(-1))reduced.push(pts.at(-1));
+    lines.push(reduced);
+   }
+  }
+ }
+ return {available:lines.length>0,source:'TDX Official ArcGIS BusRouteLayer',lines,
+  reason:lines.length?'':'No exact route and direction match in official GIS'};
+}
 async function selectedBusShape(env,u){
  const uid=String(u.searchParams.get('uid')||'').trim();
  const sub=String(u.searchParams.get('sub')||'').trim();
@@ -195,28 +233,34 @@ async function selectedBusShape(env,u){
  const direction=String(u.searchParams.get('direction')??'').trim();
  if(!/^[A-Za-z0-9_-]{3,36}$/.test(uid)||sub.length>40||name.length>65||!/^(?:0|1|2|)$/.test(direction))return json({error:'Invalid bus route identifiers'},400);
  if(!name)return json({available:false,reason:'Bus route name unavailable',lines:[]});
+ let reason='';
  try{
   const api=new URL(BUS_SHAPE_ROOT+'/'+encodeURIComponent(name));
   api.searchParams.set('$format','JSON');
   const resp=await fetch(api.toString(),{headers:{Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},cf:{cacheTtl:3600,cacheEverything:true}});
-  if(!resp.ok)return json({available:false,reason:'TDX bus shape HTTP '+resp.status,lines:[]});
-  const data=await resp.json();
-  const rows=Array.isArray(data)?data:Array.isArray(data?.Shapes)?data.Shapes:[];
-  const matches=rows.filter(r=>{
-   const rowUID=String(r.RouteUID||'');const subUID=String(r.SubRouteUID||'');
-   const d=String(r.Direction??'');
-   return rowUID===uid && (!sub||!subUID||subUID===sub) && (!direction||!d||d===direction);
-  });
-  // Never claim a shape for a different direction as the selected one.
-  const exact=matches.filter(r=>!sub||String(r.SubRouteUID||'')===sub);
-  const selected=exact.length?exact:matches;
-  const lines=[];
-  for(const item of selected.slice(0,4)){
-   const wkt=item.Geometry||item.ShapeGeometry||item.GeometryWKT||'';
-   lines.push(...parseTDXGeometry(wkt));
-  }
-  return json({available:!!lines.length,source:'TDX Bus Shape City Kaohsiung',routeUID:uid,subRouteUID:sub,direction,lines,reason:lines.length?'':'No matching route geometry'});
- }catch(e){return json({available:false,reason:'TDX bus geometry temporarily unavailable',lines:[]})}
+  if(resp.ok){
+   const data=await resp.json();
+   const rows=Array.isArray(data)?data:Array.isArray(data?.Shapes)?data.Shapes:[];
+   const matches=rows.filter(r=>{
+    const rowUID=String(r.RouteUID||'');const subUID=String(r.SubRouteUID||'');
+    const d=String(r.Direction??'');
+    return rowUID===uid && (!sub||!subUID||subUID===sub) && (!direction||!d||d===direction);
+   });
+   const exact=matches.filter(r=>!sub||String(r.SubRouteUID||'')===sub);
+   const selected=exact.length?exact:matches;
+   const lines=[];
+   for(const item of selected.slice(0,4))lines.push(...parseTDXGeometry(item.Geometry||item.ShapeGeometry||item.GeometryWKT||''));
+   if(lines.length)return json({available:true,source:'TDX Bus Shape City Kaohsiung',routeUID:uid,subRouteUID:sub,direction,lines});
+   reason=rows.length?'TDX returned shapes without a matching route/direction':'TDX returned no shapes';
+  }else reason='TDX bus shape HTTP '+resp.status;
+ }catch(e){reason='TDX bus shape temporarily unavailable';}
+ // Try the second *official* source, never a guessed connection via streets.
+ try{
+  const alternate=await officialBusShapeFallback(uid,direction);
+  if(alternate.available)return json({available:true,source:alternate.source,routeUID:uid,subRouteUID:sub,direction,lines:alternate.lines});
+  reason+=(reason?' / ':'')+alternate.reason;
+ }catch(e){reason+=(reason?' / ':'')+'Official GIS unavailable';}
+ return json({available:false,source:'TDX + official GIS',routeUID:uid,subRouteUID:sub,direction,lines:[],reason});
 }
 
 export default {
@@ -277,3 +321,4 @@ export default {
     }
   }
 };
+      
