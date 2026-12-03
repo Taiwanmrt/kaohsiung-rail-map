@@ -192,23 +192,23 @@ body.help-shown{overflow:hidden}
 .mixed-results{margin:7px 10px 12px;padding:11px;border-radius:11px;background:#203149;border:1px solid #56718c;font-size:12px;line-height:1.6;color:#e2ecfb}
 .mixed-results[hidden]{display:none!important}.mixed-results strong{font-size:13px}.mixed-results .leg{padding:7px 0;border-bottom:1px solid #435772}.mixed-results .leg:last-child{border:0}
 .mixed-results .muted-line{color:#a9bfd8;font-size:11px}.mixed-results button{margin-top:7px;font-size:11px;padding:7px 10px}
-/* v3.45.5: station labels share the same activation behavior as station dots. */
+/* v3.45.6: station labels share the same activation behavior as station dots. */
 .station-label{cursor:pointer}
 .station.tap-confirm circle:not(.hit){fill:#d7f6ff;stroke:#ffffff;stroke-width:5}
 .station.tap-confirm .station-label{fill:#ffffff!important;font-weight:800}
-/* v3.45.5: auto-routing; compact station actions */
+/* v3.45.6: auto-routing; compact station actions */
 .actions{justify-content:flex-end;gap:8px}
 .actions #swap,.actions #clear{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;font-size:20px;padding:8px 12px}
 
-/* v3.45.5: unobtrusive live next-train information at departure (MRT/LRT only). */
+/* v3.45.6: unobtrusive live next-train information at departure (MRT/LRT only). */
 .live-arrivals{display:none;margin:-2px 0 9px;padding:7px 10px;border:1px solid #37536a;border-radius:9px;background:#12263a;color:#cfe4f8;font-size:11px;line-height:1.5}
 .live-arrivals.visible{display:block}
-/* v3.45.5: an on-map arrival bubble fixed to station coordinates. */
+/* v3.45.6: an on-map arrival bubble fixed to station coordinates. */
 .rail-arrival-bubble{position:absolute;z-index:8;pointer-events:none;display:none;width:max-content;max-width:min(245px,66vw);padding:8px 10px;border-radius:11px;background:#102b43f2;color:#edf7ff;border:1px solid #72b6e6;box-shadow:0 4px 16px #0009;font-size:11px;line-height:1.45;transform:translate(-50%,calc(-100% - 13px));white-space:normal;overflow-wrap:anywhere}
 .rail-arrival-bubble.visible{display:block}.rail-arrival-bubble strong{display:block;font-size:12px;margin-bottom:3px}.rail-arrival-bubble .meta{font-size:10px;color:#b2c8de;margin-top:4px}.rail-arrival-bubble:after{content:"";position:absolute;bottom:-6px;left:calc(50% - 5px);width:9px;height:9px;transform:rotate(45deg);background:#102b43;border-right:1px solid #72b6e6;border-bottom:1px solid #72b6e6}
 .live-arrivals strong{font-size:11px;color:#e9f3ff}.live-arrivals .meta{color:#9fb7d2;font-size:10px}
 
-/* v3.45.5: route choices are collapsed by default, map-first layout. */
+/* v3.45.6: route choices are collapsed by default, map-first layout. */
 .route-menu-bar{display:flex;align-items:center;gap:8px;margin:8px 0 3px}
 .route-menu-bar[hidden]{display:none!important}
 .route-menu-bar button{min-height:42px;font-size:13px;font-weight:650}
@@ -249,7 +249,7 @@ body.map-only #mapOnlyTop{display:flex}
 #mapOnlyRouteOptions button[aria-pressed="true"]{background:#2d608b;border-color:#a7d8ff}
 body.map-only .mapPanel>.toolbar{top:59px!important}
 
-/* v3.45.5: map-first, permanent full-screen shell */
+/* v3.45.6: map-first, permanent full-screen shell */
 html,body{height:100%;overflow:hidden!important}
 body.map-only .app>.panel,body.map-only header,body.map-only footer{display:none!important}
 body.map-only .mapPanel{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;border:0!important;border-radius:0!important;z-index:15000!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
@@ -295,7 +295,7 @@ body.map-only #cityView .city-search{padding-top:8px}
 @media(max-width:380px){.v333-top{gap:3px;left:5px;right:5px}.v333-side{gap:3px}.v333-top button{width:42px;min-width:42px}}
 
 
-/* v3.45.5: compact TRA panel; expanded departures stay scrollable. */
+/* v3.45.6: compact TRA panel; expanded departures stay scrollable. */
 .rail-arrival-bubble.tra-expanded{max-width:min(300px,calc(100% - 20px))!important;width:min(300px,calc(100% - 20px));display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;max-height:none!important}
 .rail-arrival-bubble.tra-expanded>:not(.tra-more-list){flex-shrink:0}
 .rail-arrival-bubble.tra-expanded .tra-more-list{min-height:0;max-height:none!important;flex:1 1 auto;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:5px;border-top:1px solid #45637c;padding-top:5px;touch-action:pan-y!important}
@@ -307,7 +307,7 @@ body.map-only #cityView .city-search{padding-top:8px}
 .rail-arrival-bubble .tra-stop-note{display:block;font-size:10px;line-height:1.3;color:#f0ce9a}
 .rail-arrival-bubble .tra-stop-note.confirmed{color:#baf0d2}
 .rail-arrival-bubble .tra-more-list[hidden]{display:none!important}
-/* v3.45.5: map touch-handling must not prevent scrolling train rows. */
+/* v3.45.6: map touch-handling must not prevent scrolling train rows. */
 #mapwrap .rail-arrival-bubble.tra-expanded .tra-more-list,
 #mapwrap .rail-arrival-bubble.tra-expanded .tra-more-list *{
  touch-action:pan-y!important;
@@ -364,7 +364,7 @@ body[data-theme="light"] .notice{background:#edf4fd;color:#243d54}
 body[data-theme="light"] .v333-dialog .small{color:#506780}
 
 
-/* v3.45.5 — high contrast light mode: readable labels and form buttons. */
+/* v3.45.6 — high contrast light mode: readable labels and form buttons. */
 body[data-theme="light"] #map .station text,
 body[data-theme="light"] #map .station .station-label,
 body[data-theme="light"] #map.show-all-labels .station.active .station-label{
@@ -397,7 +397,7 @@ body[data-theme="light"] .rail-arrival-bubble .tra-stop-note:not(.confirmed){
 body[data-theme="light"] .rail-arrival-bubble .meta{background:transparent!important;color:#476176!important}
 
 
-/* v3.45.5 — light theme help accessibility. */
+/* v3.45.6 — light theme help accessibility. */
 body[data-theme="light"] #v333Body > button{
   background:#e5f1ff!important;
   color:#17334e!important;
@@ -409,7 +409,7 @@ body[data-theme="light"] #v333Body > button:active{background:#cfe4fa!important}
 body[data-theme="light"] #v333Body svg{stroke:#32648f!important}
 
 
-/* v3.45.5 — clear, accessible status for arrival updates. */
+/* v3.45.6 — clear, accessible status for arrival updates. */
 .rail-arrival-bubble .arrival-feedback{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10px;line-height:1.45;color:#a9bfd4;min-width:0}
 .rail-arrival-bubble .arrival-feedback.is-error{color:#f2c08c}
 .rail-arrival-bubble .arrival-spinner{width:11px;height:11px;flex:0 0 11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:arrival-spin .9s linear infinite}
@@ -420,13 +420,13 @@ body.light-theme .rail-arrival-bubble .arrival-feedback,body[data-theme="light"]
 body.light-theme .rail-arrival-bubble .arrival-feedback.is-error,body[data-theme="light"] .rail-arrival-bubble .arrival-feedback.is-error{color:#91602d}
 body.light-theme .rail-arrival-bubble .arrival-retry,body[data-theme="light"] .rail-arrival-bubble .arrival-retry{background:#e5f1fc;color:#173954;border-color:#8aabc8}
 
-/* v3.45.5: allow below-station cards and safe clipping for very tall cards. */
+/* v3.45.6: allow below-station cards and safe clipping for very tall cards. */
 #mapwrap .rail-arrival-bubble.arrival-below:after{top:-6px;bottom:auto;transform:rotate(225deg)}
 #mapwrap .rail-arrival-bubble.arrival-detached:after{display:none}
 #mapwrap .rail-arrival-bubble:not(.tra-expanded){overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y!important;-webkit-overflow-scrolling:touch}
 #mapwrap .rail-arrival-bubble:not(.tra-expanded) *{touch-action:pan-y!important}
 
-/* v3.45.5: City Map uses the same map-first shell as Rail Map. */
+/* v3.45.6: City Map uses the same map-first shell as Rail Map. */
 body.map-only #cityView:not([hidden]){
   position:relative!important; padding:0!important; overflow:hidden!important;
   height:100%!important; min-height:0!important; flex:1!important;
@@ -484,7 +484,7 @@ body[data-theme="light"] .city-active-bus .city-bus-text small{color:#52657b}
 body[data-theme="light"] .city-active-bus button{background:#ecf3ff;color:#173a5a;border-color:#a0b7d1}
 @media(max-width:390px){.city-map-actions{gap:5px;left:6px;right:6px}.city-map-actions button{min-width:40px;height:41px;padding:6px}.city-map-tools{left:6px;right:6px}.city-active-bus{left:6px;right:58px}}
 
-/* v3.45.5: one purpose per City Map tool + bus route lookup. */
+/* v3.45.6: one purpose per City Map tool + bus route lookup. */
 .city-map-tools .city-tool-section[hidden]{display:none!important}
 .city-bus-finder{display:flex;flex-direction:column;gap:10px;padding:3px 0 7px}
 .city-bus-finder input{width:100%;box-sizing:border-box;min-height:45px;border-radius:10px;border:1px solid #7898b7;background:#0a1c30;color:#f5f8ff;padding:10px 12px;font-size:15px}
@@ -501,7 +501,7 @@ body[data-theme="light"] .city-bus-finder input::placeholder{color:#617a92}
 body[data-theme="light"] .city-bus-list button{background:#edf4fb;color:#18354e;border-color:#a1bed7}
 body[data-theme="light"] .city-bus-list button small,body[data-theme="light"] .city-bus-finder .city-bus-caption,body[data-theme="light"] .city-bus-list .city-bus-empty{color:#506b86}
 
-/* v3.45.5: top app navigation is ABOVE Leaflet, including map controls/popups.
+/* v3.45.6: top app navigation is ABOVE Leaflet, including map controls/popups.
    Keep one consistent Rail/City toggle accessible in both map modes. */
 body.map-only .mapPanel>.v333-top{z-index:3200!important;top:max(9px,env(safe-area-inset-top))!important;display:flex!important;visibility:visible!important;}
 body.map-only .mapPanel>.v333-top button{pointer-events:auto!important}
@@ -514,7 +514,7 @@ body.map-only #cityView .leaflet-top.leaflet-left{top:145px!important;}
 body.map-only #cityView .city-map-tools .city-tool-section[hidden]{display:none!important;}
 @media(max-width:390px){body.map-only #cityView .city-map-actions{top:69px!important}body.map-only #cityView .city-map-tools{top:121px!important}}
 
-/* v3.45.5: City Map journey origin/destination editor */
+/* v3.45.6: City Map journey origin/destination editor */
 .city-journey-picker{display:grid;gap:10px;padding:8px 2px 12px}
 .city-journey-picker label{display:grid;gap:5px;font-weight:650;font-size:13px;color:#d7e8f8}
 .city-journey-picker select{width:100%;min-width:0;min-height:44px;box-sizing:border-box;border:1px solid #81a5c2;border-radius:10px;background:#0a1b2c;color:#f5faff;padding:8px 10px;font-size:15px}
@@ -525,7 +525,7 @@ body[data-theme="light"] .city-journey-picker select{background:#f2f7fc;color:#1
 body[data-theme="light"] .city-journey-picker .city-journey-find{background:#e5f0fa;color:#193b5a;border-color:#a5bed4}
 body[data-theme="light"] .city-journey-picker .city-journey-help{color:#536b81}
 
-/* v3.45.5: searchable in-panel station picker, no native full-screen Android select */
+/* v3.45.6: searchable in-panel station picker, no native full-screen Android select */
 .city-journey-field{position:relative;min-width:0}
 .city-journey-picker input[type=search]{width:100%;min-width:0;box-sizing:border-box;min-height:46px;padding:9px 12px;border:1px solid #81a5c2;border-radius:10px;background:#0a1b2c;color:#f5faff;font-size:15px}
 .city-journey-suggestions{max-height:220px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #7596b4;border-radius:10px;background:#17314a;margin-top:5px;box-shadow:0 6px 18px #0004}
@@ -538,7 +538,7 @@ body[data-theme="light"] .city-journey-suggestions{background:#fff;border-color:
 body[data-theme="light"] .city-journey-suggestions button{color:#18344d;border-color:#d7e4f0}
 body[data-theme="light"] .city-journey-suggestions button small,body[data-theme="light"] .city-journey-tip{color:#506b86}
 
-/* v3.45.5 City Map progressive search-to-journey flow */
+/* v3.45.6 City Map progressive search-to-journey flow */
 body.map-only #cityView .city-map-actions{right:auto!important}
 body.map-only #cityView .city-map-actions button#cityMapTrip,body.map-only #cityView .city-map-actions button#cityMapMore{display:none!important}
 .city-search-flow{display:flex;flex-direction:column;gap:9px;}
@@ -567,7 +567,7 @@ body[data-theme=light] .city-journey-chip{background:#fff;color:#183a55}
 .city-flow-advanced[hidden]{display:none!important}
 body.map-only #cityView:has(.city-active-bus:not([hidden])) .city-journey-chip{bottom:98px}
 
-/* v3.45.5 – full-screen City Map, two purpose-specific controls in original top toolbar */
+/* v3.45.6 – full-screen City Map, two purpose-specific controls in original top toolbar */
 .city-ui-active .v333-top [data-control="stations"],
 .city-ui-active .v333-top [data-control="routes"]{display:none!important}
 .v333-top .city-map-actions{display:none!important;position:static!important;left:auto!important;right:auto!important;top:auto!important;z-index:auto!important;pointer-events:auto!important;gap:6px!important}
@@ -585,7 +585,7 @@ body[data-theme=light] .city-route-option[aria-pressed="true"]{background:#d0e7f
 body[data-theme=light] .city-route-option small{color:#506980}
 @media(max-width:400px){.v333-top .city-map-actions button{width:42px!important;min-width:42px!important}}
 
-/* v3.45.5 — City Map only: compact left-aligned progressive journey panel.
+/* v3.45.6 — City Map only: compact left-aligned progressive journey panel.
    Never change the Rail Map layout, controls or journey calculations. */
 body.map-only #cityView .city-map-tools{
  left:10px!important;right:auto!important;top:72px!important;
@@ -613,7 +613,7 @@ body[data-theme=light] .city-flow-search-head{color:#33536e}
 body[data-theme=light] .city-flow-search-extra{color:#546b7d}
 @media(max-width:390px){body.map-only #cityView .city-map-tools{left:6px!important;width:79vw!important;top:68px!important}}
 
-/* v3.45.5 – slimmer City-only planner; rail layout remains unchanged. */
+/* v3.45.6 – slimmer City-only planner; rail layout remains unchanged. */
 body.map-only #cityView .city-map-tools{
  width:min(248px,64vw)!important;max-width:calc(100vw - 28px)!important;
  left:8px!important;padding:7px!important;top:67px!important;
@@ -641,7 +641,7 @@ body.map-only #cityView .city-map-tools .city-flow-step{font-size:11px!important
 body[data-theme=light] .city-origin-input{background:#f6faff;color:#17334d}
 body[data-theme=light] .city-origin-suggestions button{background:#e8f3ff;color:#15344e}
 
-/* v3.45.5: small side-tab city panel. Rail Map untouched. */
+/* v3.45.6: small side-tab city panel. Rail Map untouched. */
 body.map-only #cityView .city-map-tools{
  width:min(190px,52vw)!important;left:7px!important;right:auto!important;
  top:68px!important;max-height:42dvh!important;
@@ -665,7 +665,7 @@ body.map-only #cityView .city-map-tools .city-flow-step{display:none!important}
 .city-panel-edge-closed[hidden],.city-panel-edge[hidden]{display:none!important}
 body.map-only #cityView .city-map-tools .city-journey-suggestions{max-height:32dvh}
 
-/* v3.45.5: slim mobile City journey planner; Rail Map stays untouched. */
+/* v3.45.6: slim mobile City journey planner; Rail Map stays untouched. */
 body.map-only #cityView .city-map-tools{
  width:min(174px,48vw)!important;left:7px!important;top:68px!important;
  max-height:min(55dvh,540px)!important;padding:5px!important;
@@ -698,7 +698,7 @@ body.map-only #cityView .city-panel-edge-closed{
  box-shadow:2px 3px 9px #0007;
 }
 
-/* v3.45.5 — City Map only: one magnifier; keep all selected points visible. */
+/* v3.45.6 — City Map only: one magnifier; keep all selected points visible. */
 body.map-only #cityView .city-map-tools .city-origin-input{width:100%!important;min-width:0!important}
 body.map-only #cityView .city-map-tools .city-origin-row{display:block!important}
 body.map-only #cityView .city-map-tools .city-flow-swap{
@@ -708,7 +708,16 @@ body.map-only #cityView .city-map-tools .city-flow-swap{
  background:#315a7b;border:1px solid #698aa6;border-radius:7px;color:#f5fbff;
 }
 body.map-only #cityView .city-map-tools .city-flow-swap:focus-visible{outline:2px solid white}
-</style></head><body><header><h1>Kaohsiung Rail Map <span style="font-size:11px;color:#9db4cf;font-weight:500">3.45.5</span></h1><p class="muted">Tap two stations. See your route directly on the diagram. / 點選兩個車站，查看路線。</p></header><main class="app"><aside class="panel"><div class="lang-switch" aria-label="Language"><button id="langEn" aria-pressed="true" type="button">English</button><button id="langZh" aria-pressed="false" type="button">繁體中文</button></div><div class="field"><label class="label" for="from">FROM / 起點</label><input id="fromSearch" class="search" type="search" placeholder="Search or choose station / 搜尋或選擇車站" autocomplete="off" aria-label="From station" aria-expanded="false" aria-controls="fromSuggestions"><button type="button" class="station-list-toggle" id="fromListToggle" aria-label="Show all departure stations" title="All stations / 所有車站">▾</button><div class="suggestions" id="fromSuggestions" hidden></div><select id="from" class="original-select" aria-hidden="true" tabindex="-1"></select></div><div class="field"><label class="label" for="to">TO / 終點</label><input id="toSearch" class="search" type="search" placeholder="Search or choose station / 搜尋或選擇車站" autocomplete="off" aria-label="To station" aria-expanded="false" aria-controls="toSuggestions"><button type="button" class="station-list-toggle" id="toListToggle" aria-label="Show all destination stations" title="All stations / 所有車站">▾</button><div class="suggestions" id="toSuggestions" hidden></div><select id="to" class="original-select" aria-hidden="true" tabindex="-1"></select></div><div class="actions"><button id="swap" title="Swap stations">⇅</button><button id="clear" title="Clear">✕</button></div><div id="routeMenuBar" class="route-menu-bar" hidden><button type="button" id="routeMenuToggle" aria-expanded="false" aria-controls="routeOptions">Routes ▾</button><button type="button" id="mapOnlyEnter" aria-label="Map only" title="Map only">⛶</button></div><div id="routeOptions" class="route-options" hidden aria-label="Alternative routes"></div><button class="details-toggle" id="detailsToggle" aria-expanded="false" aria-controls="detailsContent">Show details / 顯示詳細資訊 ▾ <span class="build-tag">v3.45.5</span></button><div class="details-content" id="detailsContent" hidden><div class="legend"><span class="pill" style="color:var(--red)">● MRT Red</span><span class="pill" style="color:var(--orange)">● MRT Orange</span><span class="pill" style="color:var(--lrt)">● LRT</span><span class="pill" style="color:var(--tra)">● TRA</span></div><section id="result" class="result" aria-live="polite"><h3>Choose two stations</h3><p>Tap a station on the map to select the starting point, then the destination. Or use the menus.</p></section><div class="notice">⚠ This is an <b>experimental schematic</b>, not a live journey planner. TRA services may skip stations; walking connections may involve a street-level walk; R8–C8 distance is unverified. TRA station order is schematic and not every service stops at every station. Only O7/O8 ↔ C32 have a confirmed approximate walking distance (~500 m). Only broad, non-official time estimates are shown; no live schedules or fares. Check real services before travelling.</div><p class="small">Tip: drag the map to pan and use + / − to zoom. Touch-friendly station targets are larger than the visible circles.</p></div></aside><section class="mapPanel"><nav class="mode-switch" aria-label="Map mode / 地圖模式"><button type="button" id="railMode" aria-pressed="true">Rail Map / 路線圖</button><button type="button" id="cityMode" aria-pressed="false">City Map / 城市地圖</button><button type="button" id="helpOpen" class="icon-btn" aria-label="Symbols and help" title="Symbols and help">?</button></nav><div class="toolbar"><button id="zoomIn" aria-label="Zoom in">＋</button><button id="zoomOut" aria-label="Zoom out">－</button><button id="reset" aria-label="Reset map zoom and position" title="Reset map zoom and position">↺ Fit</button></div><div id="mapOnlyTop"><button type="button" id="mapOnlyExit">← Show controls</button><button type="button" id="mapOnlyRouteToggle" aria-expanded="false" aria-controls="mapOnlyRouteOptions" hidden>Routes ▾</button><div id="mapOnlyRouteOptions" hidden></div></div><div id="mapwrap" class="mapwrap"><svg id="map" viewBox="0 0 1100 1140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schematic diagram of Kaohsiung MRT, LRT and urban TRA"><rect class="mapBg" x="-2000" y="-2000" width="5000" height="5000"/><g id="lines"></g><g id="walks"></g><g id="routes"></g><g id="stations"></g></svg><div class="tip">Schematic only · Locations approximate · not to scale · 示意路網圖</div></div><div class="city-view" id="cityView" hidden>
+
+/* v3.45.6 — City Map ONLY: unobtrusive swap control. */
+body.map-only #cityView .city-map-tools .city-flow-swap{
+ width:22px!important;min-width:22px!important;height:20px!important;
+ min-height:20px!important;font-size:13px!important;line-height:18px!important;
+ padding:0!important;margin:0 11px 0 auto!important;border-radius:5px!important;
+ background:transparent!important;border:1px solid #597998!important;
+ color:#d8ebff!important;
+}
+</style></head><body><header><h1>Kaohsiung Rail Map <span style="font-size:11px;color:#9db4cf;font-weight:500">3.45.6</span></h1><p class="muted">Tap two stations. See your route directly on the diagram. / 點選兩個車站，查看路線。</p></header><main class="app"><aside class="panel"><div class="lang-switch" aria-label="Language"><button id="langEn" aria-pressed="true" type="button">English</button><button id="langZh" aria-pressed="false" type="button">繁體中文</button></div><div class="field"><label class="label" for="from">FROM / 起點</label><input id="fromSearch" class="search" type="search" placeholder="Search or choose station / 搜尋或選擇車站" autocomplete="off" aria-label="From station" aria-expanded="false" aria-controls="fromSuggestions"><button type="button" class="station-list-toggle" id="fromListToggle" aria-label="Show all departure stations" title="All stations / 所有車站">▾</button><div class="suggestions" id="fromSuggestions" hidden></div><select id="from" class="original-select" aria-hidden="true" tabindex="-1"></select></div><div class="field"><label class="label" for="to">TO / 終點</label><input id="toSearch" class="search" type="search" placeholder="Search or choose station / 搜尋或選擇車站" autocomplete="off" aria-label="To station" aria-expanded="false" aria-controls="toSuggestions"><button type="button" class="station-list-toggle" id="toListToggle" aria-label="Show all destination stations" title="All stations / 所有車站">▾</button><div class="suggestions" id="toSuggestions" hidden></div><select id="to" class="original-select" aria-hidden="true" tabindex="-1"></select></div><div class="actions"><button id="swap" title="Swap stations">⇅</button><button id="clear" title="Clear">✕</button></div><div id="routeMenuBar" class="route-menu-bar" hidden><button type="button" id="routeMenuToggle" aria-expanded="false" aria-controls="routeOptions">Routes ▾</button><button type="button" id="mapOnlyEnter" aria-label="Map only" title="Map only">⛶</button></div><div id="routeOptions" class="route-options" hidden aria-label="Alternative routes"></div><button class="details-toggle" id="detailsToggle" aria-expanded="false" aria-controls="detailsContent">Show details / 顯示詳細資訊 ▾ <span class="build-tag">v3.45.6</span></button><div class="details-content" id="detailsContent" hidden><div class="legend"><span class="pill" style="color:var(--red)">● MRT Red</span><span class="pill" style="color:var(--orange)">● MRT Orange</span><span class="pill" style="color:var(--lrt)">● LRT</span><span class="pill" style="color:var(--tra)">● TRA</span></div><section id="result" class="result" aria-live="polite"><h3>Choose two stations</h3><p>Tap a station on the map to select the starting point, then the destination. Or use the menus.</p></section><div class="notice">⚠ This is an <b>experimental schematic</b>, not a live journey planner. TRA services may skip stations; walking connections may involve a street-level walk; R8–C8 distance is unverified. TRA station order is schematic and not every service stops at every station. Only O7/O8 ↔ C32 have a confirmed approximate walking distance (~500 m). Only broad, non-official time estimates are shown; no live schedules or fares. Check real services before travelling.</div><p class="small">Tip: drag the map to pan and use + / − to zoom. Touch-friendly station targets are larger than the visible circles.</p></div></aside><section class="mapPanel"><nav class="mode-switch" aria-label="Map mode / 地圖模式"><button type="button" id="railMode" aria-pressed="true">Rail Map / 路線圖</button><button type="button" id="cityMode" aria-pressed="false">City Map / 城市地圖</button><button type="button" id="helpOpen" class="icon-btn" aria-label="Symbols and help" title="Symbols and help">?</button></nav><div class="toolbar"><button id="zoomIn" aria-label="Zoom in">＋</button><button id="zoomOut" aria-label="Zoom out">－</button><button id="reset" aria-label="Reset map zoom and position" title="Reset map zoom and position">↺ Fit</button></div><div id="mapOnlyTop"><button type="button" id="mapOnlyExit">← Show controls</button><button type="button" id="mapOnlyRouteToggle" aria-expanded="false" aria-controls="mapOnlyRouteOptions" hidden>Routes ▾</button><div id="mapOnlyRouteOptions" hidden></div></div><div id="mapwrap" class="mapwrap"><svg id="map" viewBox="0 0 1100 1140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schematic diagram of Kaohsiung MRT, LRT and urban TRA"><rect class="mapBg" x="-2000" y="-2000" width="5000" height="5000"/><g id="lines"></g><g id="walks"></g><g id="routes"></g><g id="stations"></g></svg><div class="tip">Schematic only · Locations approximate · not to scale · 示意路網圖</div></div><div class="city-view" id="cityView" hidden>
 <div class="city-search"><input id="placeSearch" type="search" placeholder="English address or place / 英文地址或地點" aria-label="Place to find"><button id="placeGo" type="button">Find</button></div>
 <div id="placeResults" class="city-results" aria-live="polite"></div>
 <p id="cityPickHint" class="city-pick-hint">Tap the map to choose an exact destination if the address is not found.</p><div class="city-walkbar city-walkbar-main"><button type="button" id="walkRoute">Show walking route</button><button type="button" id="walkClear">Clear walk</button></div><div id="walkStatus" class="city-status city-status-main" aria-live="polite">Tap a destination: walking directions will start from your selected station or the nearest mapped station.</div><div id="cityFrameSlot" class="city-large-map"></div>
@@ -861,7 +870,7 @@ window.visualViewport?.addEventListener('scroll',alignOpenSuggestions);
 
 const routeOptions=document.getElementById('routeOptions');
 const detailsToggle=document.getElementById('detailsToggle'),detailsContent=document.getElementById('detailsContent');
-detailsToggle.addEventListener('click',()=>{const opened=detailsContent.hidden;detailsContent.hidden=!opened;detailsToggle.setAttribute('aria-expanded',String(opened));detailsToggle.innerHTML=(opened?(lang==='zh'?'隱藏詳細資訊 ▴':'Hide details ▴'):(lang==='zh'?'顯示詳細資訊 ▾':'Show details ▾'))+' <span class="build-tag">v3.45.5</span>'});
+detailsToggle.addEventListener('click',()=>{const opened=detailsContent.hidden;detailsContent.hidden=!opened;detailsToggle.setAttribute('aria-expanded',String(opened));detailsToggle.innerHTML=(opened?(lang==='zh'?'隱藏詳細資訊 ▴':'Hide details ▴'):(lang==='zh'?'顯示詳細資訊 ▾':'Show details ▾'))+' <span class="build-tag">v3.45.6</span>'});
 function options(el){const empty=document.createElement('option');empty.value='';empty.textContent='Select station / 選擇車站';el.append(empty);for(const name of allseq){const group=document.createElement('optgroup');group.label={red:'MRT Red',orange:'MRT Orange',lrt:'LRT Circular',tra:'TRA Urban'}[name];DATA[name].forEach(([id,en,zh])=>{let o=document.createElement('option');o.value=id;o.textContent=id+' · '+en+' / '+zh;group.appendChild(o)});el.append(group)}}
 options(from);options(to);
 let next='from';
@@ -1062,7 +1071,7 @@ function walkingSummary(r){
  });
  return {known,unknown,meters};
 }
-// v3.45.5: single illustrative in-motion journey time, excluding service waits.
+// v3.45.6: single illustrative in-motion journey time, excluding service waits.
 // Walking transfer estimates use geographic station centers, not schematic SVG
 // coordinates; multiply straight-line distance by 1.3 as a rough street detour.
 // No claimed routing precision, live times, or verified pedestrian paths.
@@ -1338,7 +1347,7 @@ function updateHelpLanguage(){
  document.getElementById('helpTitle').textContent=zh?'圖例與說明':'Symbols & help';
  document.getElementById('helpClose').setAttribute('aria-label',zh?'關閉說明':'Close help');
  document.getElementById('helpBody').innerHTML=
-  '<p class="help-note"><strong>Kaohsiung Rail Map · v3.45.5</strong></p>'+
+  '<p class="help-note"><strong>Kaohsiung Rail Map · v3.45.6</strong></p>'+
   '<h3>'+(zh?'操作符號':'Controls')+'</h3><div class="help-grid">'+
   helpEntry('search',zh?'搜尋地址':'Find address')+
   helpEntry('swap',zh?'交換起終點':'Swap stations')+
@@ -1390,7 +1399,7 @@ function applyLanguage(nextLanguage){
  setIconButton('walkRoute','walk',t.walk,false);
  setIconButton('walkClear','x',t.clear,true);
  const opened=!detailsContent.hidden;
- detailsToggle.innerHTML=(opened?(lang==='zh'?'隱藏詳細資訊 ▴':'Hide details ▴'):t.details+' ▾')+' <span class="build-tag">v3.45.5</span>';
+ detailsToggle.innerHTML=(opened?(lang==='zh'?'隱藏詳細資訊 ▴':'Hide details ▴'):t.details+' ▾')+' <span class="build-tag">v3.45.6</span>';
  for(const el of stationLabels){const st=stations.get(el.parentNode.dataset.id);if(st)el.textContent=st.id+' '+(lang==='zh'?st.zh:st.en)}
  // Recalculate fixed positions only when the language is changed, never on pan/zoom.
  fixedLabelPositions.clear();fixedLabelsReady=false;layoutMapLabelsOnce();render();
@@ -2208,6 +2217,25 @@ const walkBtn=document.getElementById('walkRoute');
 let chosenPlace=null,destinationPin=null,footLayer=null,lastGeoRequestAt=0;
 // City-only navigation state; Rail Map routing and selections remain unchanged.
 let cityOriginPoint=null, cityPickTarget=null, cityDestinationStationId=null;
+// Keep the departure visible independently of the route polyline. It is only
+// a small circle; the existing blue destination marker remains unchanged.
+let cityOriginMarker=null;
+function syncCityOriginMarker(){
+ if(!cityMap||cityStatus!=='ready')return;
+ const p=cityOriginPoint;
+ if(!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)){
+  if(cityOriginMarker){cityMap.removeLayer(cityOriginMarker);cityOriginMarker=null}
+  return;
+ }
+ const point=[p.lat,p.lon];
+ if(cityOriginMarker){cityOriginMarker.setLatLng(point);return}
+ cityOriginMarker=L.circleMarker(point,{
+  radius:6,weight:2.5,color:'#ffffff',opacity:1,
+  fillColor:'#14a68d',fillOpacity:1,interactive:false,
+  pane:'markerPane'
+ }).addTo(cityMap);
+}
+
 
 let footRouteRequest=0;
 function ensureWalkingPane(){if(!cityMap.getPane('walkingOnTop'))cityMap.createPane('walkingOnTop');cityMap.getPane('walkingOnTop').style.zIndex='650';cityMap.getPane('walkingOnTop').style.pointerEvents='none'}
@@ -2256,6 +2284,7 @@ function choosePlace(coords,name){
   placeInput.value=point.name;placeResults.replaceChildren();placeResults.hidden=true;
  }
  cityPickTarget=null;
+ if(target==='from')syncCityOriginMarker();
  if(cityStatus==='ready'&&cityMap)cityMap.flyTo(coords,15,{duration:.5});
  document.dispatchEvent(new CustomEvent('city-place-changed',{detail:{target,point,stationId}}));
 }
@@ -2648,8 +2677,8 @@ railMode.addEventListener('click',()=>setMapMode('rail'));
 cityMode.addEventListener('click',()=>setMapMode('city'));
 applyLanguage('en');
 
-// v3.45.5: TRA departure boards via existing Cloudflare Worker.
-// v3.45.5: Station popups appear ONLY when a station is tapped.
+// v3.45.6: TRA departure boards via existing Cloudflare Worker.
+// v3.45.6: Station popups appear ONLY when a station is tapped.
 // The selected route stays untouched. Refresh an open popup every 30 seconds.
 const ARRIVALS_WORKER='https://kaohsiung-arrivals.frantseva-jenya.workers.dev';
 arrivalBubble=document.createElement('div');
@@ -2664,7 +2693,7 @@ const arrivalLastResult=new Map();
 const arrivalInFlight=new Set();
 let arrivalRequestSerial=0;
 function arrivalStationId(){return inspectedArrivalStation||''}
-// v3.45.5: position every station card inside the unobstructed map viewport.
+// v3.45.6: position every station card inside the unobstructed map viewport.
 // This measures the real card and the fixed top buttons rather than guessing
 // from a station's Y coordinate. It also handles expanded/updated train lists.
 function positionArrivalBubble(){
@@ -3144,7 +3173,7 @@ const originalApplyLanguage=applyLanguage;
 applyLanguage=function(l){originalApplyLanguage(l);updateRouteMenu();mapOnlyExit.textContent=lang==='zh'?'← 顯示控制項':'← Show controls';if(inspectedArrivalStation)void updateArrivalDisplay()};
 updateRouteMenu();
 
-// v3.45.5: preserve the transport engine; replace the two-mode shell with edge controls.
+// v3.45.6: preserve the transport engine; replace the two-mode shell with edge controls.
 (function initMapFirst333(){
  const panel=document.querySelector('.mapPanel');
  const root=document.createElement('div');root.className='v333-top';root.setAttribute('aria-label','Map controls');
@@ -3222,7 +3251,7 @@ updateRouteMenu();
    const glyph=document.createElement('span');glyph.innerHTML='<svg style="height:23px;width:23px;stroke:#b8ddff;fill:none;stroke-width:2" viewBox="0 0 24 24">'+icons[name]+'</svg>';
    const label=document.createElement('span');label.textContent=tips[lang][name];row.append(glyph,label);body.append(row)
   }
-  const version=document.createElement('p');version.className='small';version.textContent='Kaohsiung Rail Map · v3.45.5';body.append(version);
+  const version=document.createElement('p');version.className='small';version.textContent='Kaohsiung Rail Map · v3.45.6';body.append(version);
   const notes=document.createElement('p');notes.className='small';notes.textContent=t('Tap any station for live arrivals. Press and hold an icon to see its name. Route stays selected until changed or cleared. Plus / minus zoom the map; ◎ fits the network.','點選車站查看即時到站。長按圖示顯示名稱。路線會保留直到變更或清除。＋／－縮放，◎顯示完整路網。');body.append(notes);
   const more=document.createElement('button');more.type='button';more.textContent=t('Transport symbols & details','交通圖例與說明');more.onclick=()=>{closeModal();document.getElementById('helpOpen').click()};body.append(more);
  };
@@ -3236,7 +3265,7 @@ updateRouteMenu();
 
 
 
- // v3.45.5 City Map: Search -> selected destination -> Directions -> choices -> details.
+ // v3.45.6 City Map: Search -> selected destination -> Directions -> choices -> details.
  // Rail Map is not modified by this City Map-only controller.
 (function initCityMapFirst(){
  const view=document.getElementById('cityView');if(!view)return;
@@ -3288,6 +3317,7 @@ updateRouteMenu();
   });
  }
  function refitCityView(){
+  syncCityOriginMarker();
   const option=routeOptions[selectedOption];
   if(option)zoomRouteIntoView(option);
   else visibleCityPoint();
@@ -3332,39 +3362,50 @@ updateRouteMenu();
  function routeIcon(kind){return kind==='walk'?'🚶':'🚌 🚈'}
  function zoomRouteIntoView(option){
   if(!cityMap)return;
+  syncCityOriginMarker();
   const layer=option?.mode==='walk'?footLayer:mixedLayer;
   const coords=[];
   const collect=part=>{
    if(!part)return;
-   if(typeof part.lat==='number'&&typeof part.lng==='number'){coords.push(part);return}
+   if(typeof part.lat==='number'&&typeof part.lng==='number'){
+    if(Number.isFinite(part.lat)&&Number.isFinite(part.lng))coords.push(part);
+    return;
+   }
    if(Array.isArray(part)){part.forEach(collect);return}
-   if(part.eachLayer)part.eachLayer(collect);
-   else if(part.getLatLngs)collect(part.getLatLngs());
+   if(typeof part.eachLayer==='function'){part.eachLayer(collect);return}
+   if(typeof part.getLatLngs==='function')collect(part.getLatLngs());
   };
+  // Read geometry from the active walking route itself, not simply its endpoints.
   if(layer&&cityMap.hasLayer(layer))collect(layer);
-  // Route bounds must include the *actual* origin/destination markers, even
-  // when a transport polyline has a different start or end station.
-  for(const p of [chosenPlace,cityOriginPoint]){
+  for(const p of [cityOriginPoint,chosenPlace]){
    if(p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon))coords.push(L.latLng(p.lat,p.lon));
   }
   if(!coords.length)return;
   const showing=!panel.hidden&&panel.dataset.mode==='search';
-  const rect=cityMap.getContainer().getBoundingClientRect();
-  const occupied=showing?Math.max(0,Math.ceil(panel.getBoundingClientRect().right-rect.left)):0;
-  const leftPad=occupied+24;
+  cityMap.stop();cityMap.invalidateSize({pan:false});
+  const mapRect=cityMap.getContainer().getBoundingClientRect();
+  const panelRect=showing?panel.getBoundingClientRect():null;
+  // Calculate the full horizontal region obstructed by the floating panel.
+  // Padding is in CSS pixels, independent of Android's device pixel ratio.
+  const leftCover=panelRect?Math.max(0,Math.min(mapRect.width-68,panelRect.right-mapRect.left)):0;
+  const padLeft=Math.round(leftCover+(showing?34:22));
+  const padRight=24;
+  const padTop=58;  // upper toolbar and marker icon clearance
+  const padBottom=46;
   if(coords.length===1){
    cityMap.setView(coords[0],Math.min(15,cityMap.getZoom()),{animate:false});
    visibleCityPoint();return;
   }
-  const b=L.latLngBounds(coords);
-  cityMap.stop();cityMap.invalidateSize({pan:false});
-  cityMap.fitBounds(b,{
-   paddingTopLeft:[leftPad,145],paddingBottomRight:[28,56],
+  // Refit the entire routed shape into the *uncovered* map rectangle.
+  const bounds=L.latLngBounds(coords);
+  cityMap.fitBounds(bounds,{
+   paddingTopLeft:[padLeft,padTop],paddingBottomRight:[padRight,padBottom],
    maxZoom:16,animate:false
   });
  }
 
  function selectRoute(index){
+  syncCityOriginMarker();
   selectedOption=index;const option=routeOptions[index];if(!option)return;
   window.__citySetRouteVisibility?.(option.mode);
   phase='details';renderFlow();
