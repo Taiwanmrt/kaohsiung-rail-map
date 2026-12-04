@@ -1,0 +1,75 @@
+name: Import address database
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: address-database-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Validate and extract address database
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, shutil, tempfile, zipfile
+          archive = pathlib.Path('Kaohsiung_address_data_v1.zip')
+          with tempfile.TemporaryDirectory() as tmp:
+              root = pathlib.Path(tmp)
+              with zipfile.ZipFile(archive) as z:
+                  names = []
+                  for entry in z.infolist():
+                      p = pathlib.PurePosixPath(entry.filename)
+                      if not p.parts or p.parts[0] != 'address-data':
+                          continue
+                      if p.is_absolute() or '..' in p.parts or '\\' in entry.filename:
+                          raise ValueError('Unsafe archive path: ' + entry.filename)
+                      if entry.is_dir():
+                          continue
+                      if p.suffix != '.json' or entry.filename in names:
+                          raise ValueError('Unexpected or duplicate file: ' + entry.filename)
+                      names.append(entry.filename)
+                      dest = root.joinpath(*p.parts)
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(entry))
+                      json.loads(dest.read_text(encoding='utf-8'))
+              data = root / 'address-data'
+              manifest = json.loads((data / 'manifest.json').read_text())
+              assert (data / 'districts.json').is_file()
+              assert (data / 'street-index.json').is_file()
+              assert manifest['crs'] == 'EPSG:4326'
+              shards = list(data.glob('*/*.json'))
+              assert len(shards) == manifest['stats']['groups'] == 5361
+              assert len(names) == len(shards) + 3
+              target = pathlib.Path('address-data')
+              if target.exists():
+                  shutil.rmtree(target)
+              shutil.copytree(data, target)
+              print(f'Validated {len(names)} JSON files; {len(shards)} address fragments.')
+          PY
+      - name: Commit to separate import branch
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "address-data-import-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git add -- address-data
+          if git diff --cached --quiet; then
+            echo 'Address database already matches the archive.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -m 'Import validated Kaohsiung address database v1'
+          git push origin HEAD
+          echo "Import branch: \`$(git branch --show-current)\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Review and create pull request](https://github.com/${GITHUB_REPOSITORY}/compare/main...$(git branch --show-current)?expand=1)" >> "$GITHUB_STEP_SUMMARY"
