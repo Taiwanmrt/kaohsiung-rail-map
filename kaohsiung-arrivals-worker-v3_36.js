@@ -3,7 +3,7 @@
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
  * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
- * Worker v3.37 — adds /tra-journeys.
+ * Worker v3.38 — safe timetable diagnostics (debug=1).
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -147,18 +147,53 @@ function trainScheduleRows(data,stationId){
   }
   return out.sort((a,b)=>a.minutes-b.minutes);
 }
+// TIME-001: diagnostic metadata only; never expose tokens, headers or raw errors.
+function timetableFailure(u, data, status, diagnostic){
+ if(u.searchParams.get('debug')!=='1')return json(data,status);
+ return new Response(JSON.stringify({...data,diagnostic}),{status,headers:{...headers(),'Cache-Control':'no-store'}});
+}
+function timetableErrorKind(err){
+ const name=err?.name;
+ return ['TypeError','SyntaxError','RangeError','AbortError','TimeoutError','Error'].includes(name)?name:'UnknownError';
+}
+function timetableAuthStatus(err){
+ const match=/^TDX authentication failed: HTTP (\d{3})$/.exec(String(err?.message||''));
+ return match?Number(match[1]):null;
+}
+function timetableMeta(response){
+ const type=(response.headers.get('content-type')||'').toLowerCase();
+ return {upstreamStatus:response.status,contentType:type.includes('json')?'json':type.includes('html')?'html':type.includes('text/plain')?'text':'other'};
+}
+async function fetchTimetable(env,api,diagnostic){
+ diagnostic.stage='authentication';
+ const token=await accessToken(env);
+ diagnostic.stage='upstream_fetch';
+ const response=await fetch(api.toString(),{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cf:{cacheTtl:300,cacheEverything:true}});
+ Object.assign(diagnostic,timetableMeta(response));
+ diagnostic.stage='upstream_http';
+ return response;
+}
+function timetableCatch(u,data,status,diagnostic,err){
+ diagnostic.errorKind=timetableErrorKind(err);
+ if(diagnostic.stage==='authentication')diagnostic.authStatus=timetableAuthStatus(err);
+ return timetableFailure(u,data,status,diagnostic);
+}
+
 async function scheduledDepartures(env,u){
  const station=(u.searchParams.get('station')||'').toUpperCase();
  if(!Object.hasOwn(TRA_STATIONS,station))return json({error:'Invalid TRA station'},400);
  const code=TRA_STATIONS[station];
  const api=new URL(TRA_STATION_TIMETABLE+code);
  api.searchParams.set('$format','JSON');
+ const diagnostic={endpoint:'DailyStationTimetable',stage:'initial'};
  try{
-  const response=await fetch(api.toString(),{headers:{Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},cf:{cacheTtl:300,cacheEverything:true}});
-  if(!response.ok)return json({station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:[],available:false,reason:'TDX timetable HTTP '+response.status});
+  const response=await fetchTimetable(env,api,diagnostic);
+  if(!response.ok)return timetableFailure(u,{station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:[],available:false,reason:'TDX timetable HTTP '+response.status},200,diagnostic);
+  diagnostic.stage='response_json';
   const body=await response.json();
+  diagnostic.stage='normalize_schedule';
   return json({station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:trainScheduleRows(body,code).slice(0,24),available:true});
- }catch{return json({station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:[],available:false,reason:'Timetable temporarily unavailable'});}
+ }catch(err){return timetableCatch(u,{station,source:'TDX TRA daily station timetable',date:todayTaipei(),departures:[],available:false,reason:'Timetable temporarily unavailable'},200,diagnostic,err);}
 }
 
 
@@ -275,12 +310,15 @@ async function traJourneys(env,u){
   return json({error:'Invalid date'},400);
  const api=new URL(TRA_TIMETABLE_ROOT+'OD/'+TRA_STATIONS[origin]+'/to/'+TRA_STATIONS[target]+'/'+date);
  api.searchParams.set('$format','JSON');
+ const diagnostic={endpoint:'DailyTrainTimetable/OD',stage:'initial'};
  try{
-  const response=await fetch(api.toString(),{headers:{Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},cf:{cacheTtl:300,cacheEverything:true}});
-  if(!response.ok)return json({available:false,origin,target,date,reason:'TDX HTTP '+response.status},502);
+  const response=await fetchTimetable(env,api,diagnostic);
+  if(!response.ok)return timetableFailure(u,{available:false,origin,target,date,reason:'TDX HTTP '+response.status},502,diagnostic);
+  diagnostic.stage='response_json';
   const body=await response.json();
+  diagnostic.stage='serialize_response';
   return json({available:true,origin,target,date,source:'TDX TRA OD timetable',data:body});
- }catch{return json({available:false,origin,target,date,reason:'TRA timetable unavailable'},503);}
+ }catch(err){return timetableCatch(u,{available:false,origin,target,date,reason:'TRA timetable unavailable'},503,diagnostic,err);}
 }
 
 export default {
@@ -292,7 +330,7 @@ export default {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return traJourneys(env,u);
     }
-    if (u.pathname === '/health') return json({ok:true, version:'3.37', service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/health') return json({ok:true, version:'3.38', service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
     if (u.pathname === '/bus-shape') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return selectedBusShape(env,u);
