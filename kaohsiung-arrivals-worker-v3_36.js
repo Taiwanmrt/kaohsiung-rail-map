@@ -3,6 +3,7 @@
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
  * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
+ * Worker v3.37 — adds /tra-journeys.
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -263,12 +264,35 @@ async function selectedBusShape(env,u){
  return json({available:false,source:'TDX + official GIS',routeUID:uid,subRouteUID:sub,direction,lines:[],reason});
 }
 
+// TIME-001: dated origin-destination timetable; raw TDX response for validation.
+async function traJourneys(env,u){
+ const origin=(u.searchParams.get('origin')||'').toUpperCase();
+ const target=(u.searchParams.get('target')||'').toUpperCase();
+ const date=u.searchParams.get('date')||todayTaipei();
+ if(!Object.hasOwn(TRA_STATIONS,origin)||!Object.hasOwn(TRA_STATIONS,target)||origin===target)
+  return json({error:'Invalid TRA stations'},400);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)
+  return json({error:'Invalid date'},400);
+ const api=new URL(TRA_TIMETABLE_ROOT+'OD/'+TRA_STATIONS[origin]+'/to/'+TRA_STATIONS[target]+'/'+date);
+ api.searchParams.set('$format','JSON');
+ try{
+  const response=await fetch(api.toString(),{headers:{Authorization:'Bearer '+await accessToken(env),Accept:'application/json'},cf:{cacheTtl:300,cacheEverything:true}});
+  if(!response.ok)return json({available:false,origin,target,date,reason:'TDX HTTP '+response.status},502);
+  const body=await response.json();
+  return json({available:true,origin,target,date,source:'TDX TRA OD timetable',data:body});
+ }catch{return json({available:false,origin,target,date,reason:'TRA timetable unavailable'},503);}
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: headers()});
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
     const u = new URL(request.url);
-    if (u.pathname === '/health') return json({ok:true, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/tra-journeys') {
+      if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
+      return traJourneys(env,u);
+    }
+    if (u.pathname === '/health') return json({ok:true, version:'3.37', service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
     if (u.pathname === '/bus-shape') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return selectedBusShape(env,u);
@@ -281,7 +305,7 @@ export default {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return verifyStops(env,u);
     }
-    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals, /train-stops or /departures or /bus-shape'},404);
+    if (u.pathname !== '/arrivals') return json({error:'Unknown path; use /health, /arrivals, /train-stops or /departures or /bus-shape or /tra-journeys'},404);
     const mode = u.searchParams.get('mode');
     const station = (u.searchParams.get('station') || '').toUpperCase();
     if (!['mrt','lrt','tra'].includes(mode)) return json({error:'mode must be mrt, lrt or tra'},400);
