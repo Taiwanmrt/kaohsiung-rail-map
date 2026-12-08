@@ -1,0 +1,12 @@
+name = "kaohsiung-arrivals"
+main = "kaohsiung-arrivals-worker-v3_36.js"
+compatibility_date = "2026-11-27"
+keep_vars = true
+
+[[durable_objects.bindings]]
+name = "TDX_TOKEN_MANAGER"
+class_name = "TdxTokenManager"
+
+[[migrations]]
+tag = "tdx-token-v1"
+new_sqlite_classes = ["TdxTokenManager"]

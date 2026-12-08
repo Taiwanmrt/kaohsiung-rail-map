@@ -3,18 +3,19 @@
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
  * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
- * Worker v3.38 — safe timetable diagnostics (debug=1).
+ * Worker v3.39 — shared durable TDX token manager; safe diagnostics.
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
 const TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
 const API_ROOT = 'https://tdx.transportdata.tw/api/basic/v2/Rail/Metro/LiveBoard/';
-let tokenCache = null;
+
 function headers(origin) {
   return {
     'Access-Control-Allow-Origin': origin === ORIGIN ? ORIGIN : ORIGIN,
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Expose-Headers': 'Retry-After',
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'public, max-age=30',
     'Vary': 'Origin'
@@ -23,25 +24,78 @@ function headers(origin) {
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {status, headers: headers()});
 }
+// Only the private Durable Object can request a TDX token.
+// Persist token and cooldown across eviction; one in-flight refresh per object.
+function authError(status, retryAfter = 0) {
+  const e = new Error('TDX authentication failed: HTTP ' + status);
+  e.retryAfter = retryAfter;
+  return e;
+}
+function retrySeconds(value) {
+  if (value && /^\d+$/.test(value)) return Math.max(1, Number(value));
+  const date = value ? Date.parse(value) : NaN;
+  return Number.isFinite(date) ? Math.max(1, Math.ceil((date-Date.now())/1000)) : 60;
+}
+export class TdxTokenManager {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.pending = null;
+  }
+  async getToken() {
+    if (!this.pending) {
+      this.pending = this.loadOrRefresh().finally(() => { this.pending = null; });
+    }
+    return this.pending;
+  }
+  async loadOrRefresh() {
+    const storage = this.ctx.storage;
+    const cached = await storage.get('token');
+    if (cached?.value && Date.now() < cached.expiresAt) return cached.value;
+    const cooldown = await storage.get('cooldown');
+    if (cooldown?.until > Date.now()) throw authError(cooldown.status, Math.ceil((cooldown.until-Date.now())/1000));
+    // Reserve a short cooldown before the outbound call, even if the object restarts.
+    await storage.put('cooldown', {status:503, until:Date.now()+60000});
+    let resp;
+    try {
+      resp = await fetch(TOKEN_URL, {
+        method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({grant_type:'client_credentials',client_id:this.env.TDX_CLIENT_ID,client_secret:this.env.TDX_CLIENT_SECRET}).toString(),
+        signal:AbortSignal.timeout(15000)
+      });
+    } catch { throw authError(503,60); }
+    if (!resp.ok) {
+      const delay = resp.status === 429 ? Math.max(60,retrySeconds(resp.headers.get('Retry-After'))) : 60;
+      await storage.put('cooldown',{status:resp.status,until:Date.now()+delay*1000});
+      throw authError(resp.status,delay);
+    }
+    const body = await resp.json();
+    const ttl = Number(body.expires_in);
+    if (typeof body.access_token !== 'string' || !body.access_token || !Number.isFinite(ttl) || ttl <= 0) throw authError(503,60);
+    const expiresAt = Date.now()+Math.max(0,ttl-Math.min(90,ttl/4))*1000;
+    await storage.put('token',{value:body.access_token,expiresAt});
+    await storage.delete('cooldown');
+    return body.access_token;
+  }
+  async fetch(request) {
+    // Private binding only; the public Worker does not forward arbitrary paths.
+    if (request.method !== 'POST' || new URL(request.url).pathname !== '/token') return new Response(null,{status:404});
+    try {
+      return Response.json({token:await this.getToken()},{headers:{'Cache-Control':'no-store'}});
+    } catch(e) {
+      const status = timetableAuthStatus(e) || 503;
+      return Response.json({status,retryAfter:Math.max(1,Number(e?.retryAfter)||60)},{status:status>=400&&status<=599?status:503,headers:{'Cache-Control':'no-store'}});
+    }
+  }
+}
 async function accessToken(env) {
-  if (tokenCache && Date.now() < tokenCache.expiresAt) return tokenCache.value;
-  const resp = await fetch(TOKEN_URL, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-    body: new URLSearchParams({
-      grant_type: 'client_credentials',
-      client_id: env.TDX_CLIENT_ID,
-      client_secret: env.TDX_CLIENT_SECRET
-    }).toString()
-  });
-  if (!resp.ok) throw new Error('TDX authentication failed: HTTP ' + resp.status);
+  if (!env.TDX_TOKEN_MANAGER) throw authError(503,60);
+  const stub = env.TDX_TOKEN_MANAGER.get(env.TDX_TOKEN_MANAGER.idFromName('tdx-shared-v1'));
+  const resp = await stub.fetch('https://tdx-token.internal/token',{method:'POST'});
   const body = await resp.json();
-  if (!body.access_token) throw new Error('TDX did not provide an access token');
-  tokenCache = {
-    value: body.access_token,
-    expiresAt: Date.now() + Math.max(30, (Number(body.expires_in) || 300) - 90) * 1000
-  };
-  return tokenCache.value;
+  if (!resp.ok) throw authError(Number(body.status)||resp.status,Number(body.retryAfter)||60);
+  if (typeof body.token !== 'string' || !body.token) throw authError(503,60);
+  return body.token;
 }
 
 // TRA: station LiveBoard provides scheduled arrival/departure plus delay, not
@@ -149,8 +203,9 @@ function trainScheduleRows(data,stationId){
 }
 // TIME-001: diagnostic metadata only; never expose tokens, headers or raw errors.
 function timetableFailure(u, data, status, diagnostic){
- if(u.searchParams.get('debug')!=='1')return json(data,status);
- return new Response(JSON.stringify({...data,diagnostic}),{status,headers:{...headers(),'Cache-Control':'no-store'}});
+ const retry = diagnostic.retryAfter;
+ const payload = u.searchParams.get('debug')==='1' ? {...data,diagnostic} : data;
+ return new Response(JSON.stringify(payload),{status,headers:{...headers(),'Cache-Control':'no-store',...(retry?{'Retry-After':String(retry)}:{})}});
 }
 function timetableErrorKind(err){
  const name=err?.name;
@@ -175,7 +230,10 @@ async function fetchTimetable(env,api,diagnostic){
 }
 function timetableCatch(u,data,status,diagnostic,err){
  diagnostic.errorKind=timetableErrorKind(err);
- if(diagnostic.stage==='authentication')diagnostic.authStatus=timetableAuthStatus(err);
+ if(diagnostic.stage==='authentication'){
+  diagnostic.authStatus=timetableAuthStatus(err);
+  if(diagnostic.authStatus===429){status=429;diagnostic.retryAfter=Number(err.retryAfter)||60;data={...data,reason:'TDX authentication rate limited',retryAfter:diagnostic.retryAfter};}
+ }
  return timetableFailure(u,data,status,diagnostic);
 }
 
@@ -330,7 +388,7 @@ export default {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return traJourneys(env,u);
     }
-    if (u.pathname === '/health') return json({ok:true, version:'3.38', service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/health') return json({ok:true, version:'3.39', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
     if (u.pathname === '/bus-shape') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return selectedBusShape(env,u);
@@ -379,6 +437,7 @@ export default {
         .slice(0, 8);
       return json({mode,station,source:'TDX',retrievedAt:new Date().toISOString(),arrivals});
     } catch (err) {
+      if(timetableAuthStatus(err)===429){const retry=Number(err.retryAfter)||60;return new Response(JSON.stringify({error:'TDX authentication rate limited',retryAfter:retry}),{status:429,headers:{...headers(),'Cache-Control':'no-store','Retry-After':String(retry)}});}
       return json({error:'Arrival data temporarily unavailable'},503);
     }
   }
