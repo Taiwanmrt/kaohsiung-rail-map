@@ -1,0 +1,119 @@
+name: GTFS Freshness Check v0.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Compare GTFS sources
+        run: |
+          python - <<'PY'
+          import csv, io, zipfile, datetime as dt, os, subprocess, hashlib, re
+          from collections import defaultdict, Counter
+          from zoneinfo import ZoneInfo
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          MODES=('MRT','LRT','TRA','BUS')
+          SOURCES={'GitHub Mirror':'https://github.com/jcanizalez/tdx-gtfs-mirror/releases/download/latest/tw-gtfs.zip','Transitland':'https://gtfs-source-feeds.transit.land/taiwan-tdx.zip'}
+          LOCAL={f'TRA_{n}' for n in range(4290,4461,10)}
+          def mode(r):
+              rid,a,t=r['route_id'],r['agency_id'],r['route_type']
+              if rid.startswith('KRTC_'): return 'MRT'
+              if rid.startswith('KLRT_'): return 'LRT'
+              if rid.startswith('TRA_') or a=='TRA': return 'TRA'
+              if a.startswith('KHH_') and t=='3': return 'BUS'
+          def seconds(s):
+              if not re.fullmatch(r'\d+:\d{2}:\d{2}',s or ''): raise ValueError('time')
+              h,m,s=map(int,s.split(':'))
+              if m>=60 or s>=60: raise ValueError('time')
+              return h*3600+m*60+s
+          def inspect(path, today):
+              days=[today+dt.timedelta(days=i) for i in range(14)]
+              keys=[d.strftime('%Y%m%d') for d in days]
+              with zipfile.ZipFile(path) as z:
+                  names={n.rsplit('/',1)[-1]:n for n in z.namelist() if not n.endswith('/')}
+                  def rows(name,optional=False):
+                      if name not in names:
+                          if optional: return
+                          raise ValueError('Missing '+name)
+                      with z.open(names[name]) as f:
+                          yield from csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig',newline=''))
+                  routes={r['route_id']:mode(r) for r in rows('routes.txt') if mode(r)}
+                  trips={r['trip_id']:(routes[r['route_id']],r['route_id'],r['service_id']) for r in rows('trips.txt') if r['route_id'] in routes}
+                  services={v[2] for v in trips.values()}; active=defaultdict(set)
+                  if not ({'calendar.txt','calendar_dates.txt'} & names.keys()): raise ValueError('Missing calendars')
+                  for r in rows('calendar.txt',True):
+                      s=r['service_id']
+                      if s in services:
+                          for d,k in zip(days,keys):
+                              if r['start_date']<=k<=r['end_date'] and r[d.strftime('%A').lower()]=='1': active[k].add(s)
+                  for r in rows('calendar_dates.txt',True):
+                      if r['date'] in keys and r['service_id'] in services:
+                          if r['exception_type']=='1': active[r['date']].add(r['service_id'])
+                          elif r['exception_type']=='2': active[r['date']].discard(r['service_id'])
+                  wanted=set().union(*active.values()); selected={t:v for t,v in trips.items() if v[2] in wanted}
+                  stops={r['stop_id'] for r in rows('stops.txt')}
+                  freq={r['trip_id'] for r in rows('frequencies.txt',True) if r['trip_id'] in selected}
+                  timed=defaultdict(list); bad=set()
+                  for r in rows('stop_times.txt'):
+                      tid=r['trip_id']
+                      if tid not in selected: continue
+                      try:
+                          a,d=seconds(r['arrival_time']),seconds(r['departure_time']); s=r['stop_id']; q=int(r['stop_sequence'])
+                          if s not in stops or q<0 or a>d: raise ValueError('row')
+                          timed[tid].append((q,s,a,d))
+                      except (ValueError,KeyError): bad.add(tid)
+                  valid={}; coverage=defaultdict(set); route_coverage=defaultdict(set)
+                  for tid,(m,r,s) in selected.items():
+                      rr=sorted(timed.get(tid,[]))
+                      if tid in bad or tid in freq or len(rr)<2 or any(x[0]>=y[0] or x[3]>y[2] for x,y in zip(rr,rr[1:])): continue
+                      if m=='TRA': rr=[x for x in rr if x[1] in LOCAL]
+                      ids={x[1] for x in rr}
+                      if len(ids)<2: continue
+                      valid[tid]=(m,r,s,ids)
+                  counts={}; today_stations={}; today_routes={}
+                  for k in keys:
+                      c=Counter(); st=defaultdict(set); rt=defaultdict(set)
+                      for m,r,s,ids in valid.values():
+                          if s in active[k]: c[m]+=1; st[m].update(ids); rt[m].add(r)
+                      counts[k]=c
+                      if k==keys[0]: today_stations={m:len(st[m]) for m in MODES}; today_routes={m:len(rt[m]) for m in MODES}
+                  return dict(counts=counts,stations=today_stations,routes=today_routes,route_total=Counter(routes.values()),trip_total=Counter(v[0] for v in trips.values()),freq=Counter(selected[t][0] for t in freq))
+          def main():
+              today=dt.datetime.now(ZoneInfo('Asia/Taipei')).date()
+              report=['# GTFS Freshness Check v0.1',f'Taiwan date: {today}','','14-day comparison; fixed-time trips passing structural checks only.']
+              successes=0
+              for label,url in SOURCES.items():
+                  report+=['',f'## {label}']
+                  try:
+                      with TemporaryDirectory() as tmp:
+                          p=Path(tmp)/'feed.zip'; headers=Path(tmp)/'headers.txt'
+                          subprocess.run(['curl','--fail','--location','--retry','1','--connect-timeout','30','--max-time','480','--max-filesize','1500000000','--dump-header',str(headers),'-o',str(p),url],check=True)
+                          report.append(f'- Archive bytes: {p.stat().st_size:,}')
+                          with p.open('rb') as f: report.append('- SHA256: `'+hashlib.file_digest(f,'sha256').hexdigest()+'`')
+                          # HTTP dates are informational, not proof of timetable freshness.
+                          for line in headers.read_text(errors='replace').splitlines():
+                              if line.lower().startswith(('last-modified:','etag:')): report.append('- HTTP '+line[:200].replace('`',''))
+                          r=inspect(p,today); successes+=1
+                      report+=['','| Mode | Route records | All trips | Today routes | Today stations | Frequency templates (14d) |','|---|---:|---:|---:|---:|---:|']
+                      for m in MODES: report.append(f'| {m} | {r["route_total"][m]} | {r["trip_total"][m]} | {r["routes"][m]} | {r["stations"][m]} | {r["freq"][m]} |')
+                      report+=['','| Date | MRT | LRT | TRA local | BUS |','|---|---:|---:|---:|---:|']
+                      for k,c in r['counts'].items(): report.append('| '+k+' | '+' | '.join(str(c[m]) for m in MODES)+' |')
+                      for m in MODES:
+                          dates=list(r['counts']); n=0
+                          for k in dates:
+                              if not r['counts'][k][m]: break
+                              n+=1
+                          report.append(f'- {m}: {n}/14 consecutive days with at least one valid fixed-time trip from today.')
+                  except Exception as e:
+                      report.append(f'- SOURCE FAILED: {type(e).__name__}: {str(e)[:300]}')
+              report+=['','## Limitations','Nonzero counts do not prove completeness or official accuracy. Zero means no usable fixed-time trip, not no service. Frequency-based trips are counted separately, not expanded. TRA uses the same 18-station scope as Builder v0.1. BUS uses KHH city bus agency IDs and route_type 3. A single comparison cannot establish update reliability; compare future runs and calendar coverage. No data published. No source automatically selected.']
+              result='\n'.join(report)+'\n'; print(result)
+              if os.environ.get('GITHUB_STEP_SUMMARY'):
+                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write(result)
+              if not successes: raise SystemExit('Both sources failed')
+          if __name__=='__main__': main()
+          PY
