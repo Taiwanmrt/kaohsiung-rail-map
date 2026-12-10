@@ -1,0 +1,130 @@
+name: TRA ODS Data Builder v0.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate and build local TRA preview
+        run: |
+          python - <<'PY'
+          import datetime as dt, json, os, re, hashlib, gzip, urllib.request
+          from collections import Counter
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin, urlparse
+          from zoneinfo import ZoneInfo
+          base='https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list'
+          local={str(n) for n in range(4290,4461,10)}
+          class Links(HTMLParser):
+              def __init__(self): super().__init__(); self.href=None; self.label=''; self.files={}
+              def handle_starttag(self,tag,attrs):
+                  if tag=='a': self.href=dict(attrs).get('href'); self.label=''
+              def handle_data(self,data):
+                  if self.href: self.label+=data
+              def handle_endtag(self,tag):
+                  if tag=='a':
+                      m=re.fullmatch(r'(\d{8})\.json',self.label.strip(),re.I)
+                      if m and self.href:
+                          url=urljoin(base,self.href)
+                          if urlparse(url).scheme=='https' and urlparse(url).hostname=='ods.railway.gov.tw': self.files[m[1]]=url
+                      self.href=None
+          def fetch(url,limit):
+              req=urllib.request.Request(url,headers={'User-Agent':'KaohsiungRailMap-ODS-builder/0.1'})
+              with urllib.request.urlopen(req,timeout=40) as r:
+                  if urlparse(r.geturl()).hostname!='ods.railway.gov.tw': raise ValueError('Unexpected redirect host')
+                  data=r.read(limit+1)
+                  if len(data)>limit: raise ValueError('Response exceeds safety limit')
+                  return data
+          def field(row,*names):
+              d={k.lower():v for k,v in row.items()}
+              for n in names:
+                  if n.lower() in d: return d[n.lower()]
+              raise ValueError('Missing field '+ '/'.join(names))
+          def clock(v):
+              m=re.fullmatch(r'(\d{1,2}):(\d{2})(?::(\d{2}))?',str(v).strip())
+              if not m: raise ValueError('Invalid time '+str(v))
+              h,mn,s=map(int,(m[1],m[2],m[3] or '0'))
+              if h>47 or mn>59 or s>59: raise ValueError('Invalid clock')
+              return h*3600+mn*60+s
+          def normalize(t):
+              seq=field(t,'TimeInfos')
+              if not isinstance(seq,list) or not seq: raise ValueError('Empty TimeInfos')
+              parsed=[]
+              for r in seq:
+                  station=str(field(r,'Station','StationID')).strip()
+                  order=int(field(r,'Order','StopSequence'))
+                  parsed.append((order,station,clock(field(r,'ARRTime','ArrivalTime')),clock(field(r,'DEPTime','DEPTTime','DepartureTime'))))
+              parsed.sort()
+              if len({r[0] for r in parsed})!=len(parsed): raise ValueError('Duplicate stop order')
+              out=[]
+              prev=None; roll=0
+              for order,station,a,d in parsed:
+                  values=[]
+                  for val in (a,d):
+                      if prev is not None and val+roll<prev:
+                          if prev-(val+roll)<43200: raise ValueError('Backward time')
+                          roll+=86400
+                      prev=val+roll
+                      if prev>=172800: raise ValueError('Time exceeds 48 hours')
+                      values.append(prev)
+                  if station in local: out.append([station,*values])
+              if len({s[0] for s in out})<2: return None
+              number=str(field(t,'Train')).strip()
+              if not number: raise ValueError('Empty train number')
+              return {'train':number,'class':str(t.get('CarClass','')),'stops':out}
+          def build(obj,day):
+              trains=field(obj,'TrainInfos')
+              valid=[]; errors=Counter(); excluded=0; candidates=0; schema=Counter(); sample=None; ids=Counter(); local_seen=set()
+              for t in trains:
+                  seq=t.get('TimeInfos',[])
+                  if isinstance(seq,list):
+                      for r in seq:
+                          if isinstance(r,dict):
+                              schema.update(r.keys()); ids[str(r.get('Station',r.get('StationID','?')))]+=1
+                  try:
+                      rec=normalize(t)
+                      if rec is None: excluded+=1; continue
+                      candidates+=1; valid.append(rec); local_seen.update(s[0] for s in rec['stops'])
+                      if sample is None: sample=rec
+                  except (ValueError,TypeError,KeyError,AttributeError) as e: errors[str(e)[:100]]+=1
+              counts=Counter(r['train'] for r in valid)
+              duplicates=sum(n-1 for n in counts.values() if n>1)
+              payload={'schema':1,'serviceDate':day,'timezone':'Asia/Taipei','source':'TRA ODS','updateTime':obj.get('UpdateTime'),'trips':valid}
+              raw=json.dumps(payload,ensure_ascii=False,separators=(',',':')).encode()
+              return dict(total=len(trains),valid=len(valid),excluded=excluded,rejected=sum(errors.values()),errors=errors,stations=local_seen,night=sum(any(s[2]>=86400 for s in r['stops']) for r in valid),duplicates=duplicates,raw=len(raw),gzip=len(gzip.compress(raw)),schema=list(schema),ids=ids,sample=sample,update=obj.get('UpdateTime'),valid_records=valid)
+          def main():
+              today=dt.datetime.now(ZoneInfo('Asia/Taipei')).date()
+              p=Links(); p.feed(fetch(base,4_000_000).decode('utf-8-sig'))
+              report=['# TRA ODS Data Builder v0.1',f'Taiwan date: {today}',f'Catalog dates: {len(p.files)}','No credentials; no TDX; no data published.']
+              total=compressed=0; failures=0
+              for offset in (-1,0,1,2,3,4,5,6):
+                  day=(today+dt.timedelta(days=offset)).strftime('%Y%m%d')
+                  report+=['',f'## {day}']
+                  if day not in p.files:
+                      report+=['- No link (previous-day file may be unavailable).']; failures+=int(offset>=0); continue
+                  try:
+                      raw=fetch(p.files[day],30_000_000); obj=json.loads(raw.decode('utf-8-sig')); b=build(obj,day)
+                      total+=b['raw']; compressed+=b['gzip']
+                      report += [f'- UpdateTime: {b["update"]}',f'- Source SHA256: `{hashlib.sha256(raw).hexdigest()}`',f'- All trains: {b["total"]}; local valid: {b["valid"]}; outside scope: {b["excluded"]}; rejected (all trains): {b["rejected"]}',f'- Local stations: {len(b["stations"])}/18; missing: {", ".join(sorted(local-b["stations"])) or "none"}',f'- Local trips after midnight: {b["night"]}; duplicate train numbers: {b["duplicates"]}',f'- Candidate JSON: {b["raw"]:,} bytes; gzip: {b["gzip"]:,} bytes']
+                      if b['errors']: report += [f'- Rejection reasons: {dict(b["errors"].most_common(5))}']
+                      if offset==0:
+                          report += [f'- TimeInfos fields: {b["schema"]}',f'- Most frequent station IDs: {b["ids"].most_common(12)}']
+                          for origin,target in [('4360','4400'),('4290','4460'),('4400','4360')]:
+                              matches=[]
+                              for r in b['valid_records']:
+                                  for i,s in enumerate(r['stops']):
+                                      if s[0]==origin:
+                                          for z in r['stops'][i+1:]:
+                                              if z[0]==target: matches.append((s[2],z[1],r['train'])); break
+                              report += [f'- {origin} → {target}: {len(matches)} matches; samples (departure seconds, arrival seconds, train): {sorted(matches)[:3]}']
+                          if b['sample']: report += ['```json',json.dumps(b['sample'],ensure_ascii=False),'```']
+                      if b['stations']!=local or not b['valid'] or b['rejected'] or b['duplicates']: failures+=1
+                  except Exception as e: report += [f'- FAILED: {type(e).__name__}: {str(e)[:200]}']; failures+=1
+              report += ['', '## Totals',f'- Candidate JSON: {total:,} bytes; gzip: {compressed:,} bytes',f'- Days needing review: {failures}', '', '## Limitations','Station IDs are provisional TDX/GTFS four-digit codes; verify against official mapping. Midnight rollover inferred, not validated against OverNightStn. Rejections include out-of-area trains. Prior-day schedule not retained by this diagnostic. Train numbers not yet compared with live TDX. No accuracy or completeness guarantee. Data discarded; no publication.']
+              text='\n'.join(report)+'\n'; print(text)
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write(text)
+          if __name__=='__main__': main()
+          PY
