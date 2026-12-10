@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "timezone": "Asia/Taipei",
+  "sourceUrl": "https://data.gov.tw/dataset/6138",
+  "license": "https://data.gov.tw/license",
+  "attribution": "Taiwan Railway Corporation (2026), Railway Timetable / 鐵路時刻表, ODS JSON; adapted by Kaohsiung Rail Map. Open Government Data License v1.0.",
+  "dates": {
+    "2026-12-10": {
+      "file": "2026-12-10.json",
+      "sha256": "a28df185d89e396b0e9354c97b4c097d0f3bf212364e10443849c48aede5fd5f"
+    },
+    "2026-12-11": {
+      "file": "2026-12-11.json",
+      "sha256": "c1fb663513e064fdbf96b2d6cdd0774355791219f892557355fc9fee6f746d51"
+    },
+    "2026-12-12": {
+      "file": "2026-12-12.json",
+      "sha256": "7c24f2457cb01a2f178024c9e83faca6001125f2c9d61af3003dd7f9c73b21ac"
+    },
+    "2026-12-13": {
+      "file": "2026-12-13.json",
+      "sha256": "caf7c5cfd861dd1c104ccc825ace426664627abafadd19bd9d90514a0ab970fb"
+    },
+    "2026-12-14": {
+      "file": "2026-12-14.json",
+      "sha256": "25d7f96157b9a4693d89e288b14087d916171f53a8ac7a0bdae8fa9b7bb16b56"
+    },
+    "2026-12-15": {
+      "file": "2026-12-15.json",
+      "sha256": "2ade2e31f0a63fcc38d08bdad416e4be61abf6da34bf6453098715689ecd829b"
+    },
+    "2026-12-16": {
+      "file": "2026-12-16.json",
+      "sha256": "46eeff271e9f00a895784a83444fdd7bdd315f97df8cb4ba8d3ed0828e629bdc"
+    },
+    "2026-12-17": {
+      "file": "2026-12-17.json",
+      "sha256": "f8c7e1e938c506debc83039a15b44ba10c6354493a53dcc94e2bd4ef2e73cd9d"
+    },
+    "2026-12-18": {
+      "file": "2026-12-18.json",
+      "sha256": "2a1b14bd61b68fea2d87d464a6d3f66513e6042532ad872a7ddceffb4bb435db"
+    },
+    "2026-12-19": {
+      "file": "2026-12-19.json",
+      "sha256": "62087b2ab75ace7d209f89bba634972b1b6ea76d5aea48342f70e0f4b788d781"
+    },
+    "2026-12-20": {
+      "file": "2026-12-20.json",
+      "sha256": "a288228f54837d3b2c33bcd3cf17f1497c73ca61dbeab4ce7ee179313d38c7dc"
+    },
+    "2026-12-21": {
+      "file": "2026-12-21.json",
+      "sha256": "4d413c23a0448c71295cc5281fff75036227e2b47c12ae25d7de3375264e5996"
+    },
+    "2026-12-22": {
+      "file": "2026-12-22.json",
+      "sha256": "e732e96b168e8cb321d0266a1edb48c73fdff02092e7b67a3c6ee303fa0380e5"
+    },
+    "2026-12-23": {
+      "file": "2026-12-23.json",
+      "sha256": "712c2bf046f14a5aed34f4a806c192831945ad8f0e94b2b5e64fe326d8f89180"
+    }
+  },
+  "previousDayAvailable": false
+}
