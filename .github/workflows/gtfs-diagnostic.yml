@@ -1,0 +1,97 @@
+name: GTFS Diagnostic v0.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download GTFS mirror
+        run: |
+          curl --fail --location --retry 2 --max-time 600 --max-filesize 1500000000 -o /tmp/tw-gtfs.zip https://github.com/jcanizalez/tdx-gtfs-mirror/releases/download/latest/tw-gtfs.zip
+          sha256sum /tmp/tw-gtfs.zip
+      - name: Inspect schedules
+        run: |
+          python - <<'PY'
+          import csv, io, zipfile, datetime, collections, os, re
+          from zoneinfo import ZoneInfo
+          today = datetime.datetime.now(ZoneInfo('Asia/Taipei')).date()
+          date = today.strftime('%Y%m%d')
+          z = zipfile.ZipFile('/tmp/tw-gtfs.zip')
+          names = {n.rsplit('/',1)[-1]: n for n in z.namelist() if not n.endswith('/')}
+          def rows(name, optional=False):
+              if name not in names:
+                  if optional: return
+                  raise ValueError('Missing '+name)
+              with z.open(names[name]) as raw:
+                  yield from csv.DictReader(io.TextIOWrapper(raw, encoding='utf-8-sig', newline=''))
+          def mode(r):
+              rid,a,t = r['route_id'],r['agency_id'],r['route_type']
+              if rid.startswith('KRTC_'): return 'MRT'
+              if rid.startswith('KLRT_'): return 'LRT'
+              if a=='TRA' or rid.startswith('TRA_'): return 'TRA'
+              if a.startswith('KHH_') and t=='3': return 'BUS'
+          routes={r['route_id']:mode(r) for r in rows('routes.txt')}
+          trips={r['trip_id']:(routes.get(r['route_id']),r['route_id'],r['service_id']) for r in rows('trips.txt') if routes.get(r['route_id'])}
+          stops={r['stop_id']:r['stop_name'] for r in rows('stops.txt')}
+          local={f'TRA_{n}' for n in range(4290,4461,10)}
+          active=set(); bounds=collections.defaultdict(list)
+          services=collections.defaultdict(set)
+          for m,r,s in trips.values(): services[s].add(m)
+          for r in rows('calendar.txt',True):
+              s=r['service_id']; a,b=r['start_date'],r['end_date']
+              for m in services[s]: bounds[m].extend((a,b))
+              if a<=date<=b and r[today.strftime('%A').lower()]=='1': active.add(s)
+          for r in rows('calendar_dates.txt',True):
+              s,d=r['service_id'],r['date']
+              if r['exception_type']=='1':
+                  for m in services[s]: bounds[m].append(d)
+              if d==date:
+                  if r['exception_type']=='1': active.add(s)
+                  elif r['exception_type']=='2': active.discard(s)
+          freq=collections.Counter(); invalid_freq=collections.Counter()
+          for r in rows('frequencies.txt',True):
+              t=trips.get(r['trip_id'])
+              if t:
+                  freq[t[0]]+=1
+                  try: valid=int(r['headway_secs'])>=60
+                  except ValueError: valid=False
+                  if not valid: invalid_freq[t[0]]+=1
+          def seconds(s):
+              if not re.fullmatch(r'\d+:\d{2}:\d{2}',s or ''): return None
+              h,m,s=map(int,s.split(':'))
+              return h*3600+m*60+s if m<60 and s<60 else None
+          counts=collections.Counter(); good=collections.Counter(); bad=collections.Counter(); local_counts=collections.Counter(); local_good=collections.Counter(); seen_stops=collections.defaultdict(set); orphan=0
+          for r in rows('stop_times.txt'):
+              tid=r['trip_id']; t=trips.get(tid)
+              if not t: continue
+              m=t[0]; sid=r['stop_id']; counts[tid]+=1
+              a=seconds(r.get('arrival_time')); d=seconds(r.get('departure_time'))
+              valid=sid in stops and a is not None and d is not None and a<=d
+              if valid: good[tid]+=1; seen_stops[m].add(sid)
+              else: bad[m]+=1
+              if m=='TRA' and sid in local:
+                  local_counts[tid]+=1
+                  if valid: local_good[tid]+=1
+          lines=['# GTFS Diagnostic v0.1',f'Taiwan date: {today}',f'Archive bytes: {os.path.getsize("/tmp/tw-gtfs.zip"):,}', '', '| Mode | Route records | Trips | Active today | Trips with >=2 valid timed stops | Active fully timed trips | Frequency rows | Suspicious intervals (<60s) | Invalid/missing time rows |','|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+          for m in ('MRT','LRT','TRA','BUS'):
+              ids=[t for t,v in trips.items() if v[0]==m]; act=[t for t in ids if trips[t][2] in active]
+              full=lambda t: counts[t]>=2 and counts[t]==good[t]
+              lines.append(f'| {m} | {sum(v==m for v in routes.values())} | {len(ids)} | {len(act)} | {sum(good[t]>=2 for t in ids)} | {sum(full(t) for t in act)} | {freq[m]} | {invalid_freq[m]} | {bad[m]} |')
+          lines+=['','## Calendar range (not a guarantee of daily coverage)']
+          for m in ('MRT','LRT','TRA','BUS'):
+              b=bounds[m]; lines.append(f'- {m}: {min(b)} – {max(b)}' if b else f'- {m}: none')
+          ids=[t for t in local_counts if local_good[t]>=2]
+          lines+=['','## TRA Kaohsiung corridor (Dahu–Jiuqutang)',f'- Trips with at least two valid local stop times: {len(ids)}',f'- Active today: {sum(trips[t][2] in active for t in ids)}',f'- Local station IDs found: {len(local & seen_stops["TRA"])}/{len(local)}','', '## BUS test routes']
+          for r in rows('routes.txt'):
+              rid=r['route_id']
+              if routes[rid]=='BUS' and r['route_short_name'] in ('35','301','紅53','红53'):
+                  ids=[t for t,v in trips.items() if v[1]==rid]
+                  lines.append(f'- {r["route_short_name"]} {rid}: {len(ids)} trips; {sum(good[t]>=2 for t in ids)} with timed stops')
+          lines+=['','## Limitations','This is a preliminary coverage check, not full GTFS validation. It does not verify stop order, official timetable accuracy, redistribution rights or future feed freshness. BUS uses KHH city bus agency IDs; TRA local scope is the 18-station corridor. No data published.']
+          report='\n'.join(lines)+'\n'
+          print(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write(report)
+          PY
