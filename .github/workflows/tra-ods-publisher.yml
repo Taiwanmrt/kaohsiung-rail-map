@@ -1,5 +1,7 @@
-name: TRA ODS Publisher v0.1
+name: TRA ODS Publisher v0.2
 on:
+  schedule:
+    - cron: "17 13 * * *" # 21:17 Taiwan, before midnight
   workflow_dispatch:
     inputs:
       publish:
@@ -17,10 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and validate
         env:
-          PUBLISH: ${{ inputs.publish }}
+          PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish == true }}
         run: |
           python - <<'PY'
           import datetime as dt, json, os, re, hashlib, gzip, urllib.request
@@ -157,7 +159,7 @@ jobs:
               p=Links(); p.feed(fetch(base,4_000_000).decode('utf-8-sig'))
               station_report=station_check()
               if station_report[-1]!='- Exact matches: 18/18': raise ValueError('Station mapping failed')
-              result={}; report=['# TRA ODS Publisher v0.1',f'Taiwan date: {today}',*station_report,'','| Date | Trips | JSON bytes | Source update |','|---|---:|---:|---|']
+              result={}; report=['# TRA ODS Publisher v0.2',f'Taiwan date: {today}',*station_report,'','| Date | Trips | JSON bytes | Source update |','|---|---:|---:|---|']
               for offset in range(14):
                   date=today+dt.timedelta(days=offset); day=date.strftime('%Y%m%d')
                   if day not in p.files: raise ValueError('Missing date '+day)
@@ -171,13 +173,29 @@ jobs:
                   result[date.isoformat()+'.json']=data
                   report.append(f'| {date} | {b["valid"]} | {len(data)} | {b["update"]} |')
               previous=(today-dt.timedelta(days=1)).isoformat()+'.json'
+              previous_status='missing (first run or missed update)'
               if (folder/previous).is_file():
-                  data=(folder/previous).read_bytes(); obj=json.loads(data)
-                  if obj.get('serviceDate')==previous[:-5] and obj.get('schema')==1 and obj.get('sourceUrl')==SOURCE and obj.get('trips'):
-                      result[previous]=data
+                  try:
+                      data=(folder/previous).read_bytes(); obj=json.loads(data)
+                      old=json.loads((folder/'manifest.json').read_bytes())
+                      entry=old['dates'][previous[:-5]]
+                      if entry['file']!=previous or entry['sha256']!=hashlib.sha256(data).hexdigest(): raise ValueError('Previous-day checksum mismatch')
+                      if obj.get('serviceDate')!=previous[:-5] or obj.get('schema')!=1 or obj.get('sourceUrl')!=SOURCE or not obj.get('trips'): raise ValueError('Previous-day metadata invalid')
+                      seen=set(); numbers=set()
+                      for trip in obj['trips']:
+                          if not trip['train'] or trip['train'] in numbers: raise ValueError('Invalid train number')
+                          numbers.add(trip['train']); last=-1; stations=set()
+                          for sid,a,d in trip['stops']:
+                              if sid not in local or type(a)!=int or type(d)!=int or not last<=a<=d<172800: raise ValueError('Invalid previous-day stop')
+                              last=d; stations.add(sid); seen.add(sid)
+                          if len(stations)<2: raise ValueError('Too few stops')
+                      if seen!=local: raise ValueError('Incomplete previous-day coverage')
+                      result[previous]=data; previous_status='retained and checksum verified'
+                  except (OSError,ValueError,KeyError,TypeError) as e:
+                      raise ValueError('Existing previous-day file failed validation: '+str(e)) from e
               manifest={'schema':1,'timezone':'Asia/Taipei','sourceUrl':SOURCE,'license':LICENSE,'attribution':ATTR,'dates':{k[:-5]:{'file':k,'sha256':hashlib.sha256(v).hexdigest()} for k,v in sorted(result.items())},'previousDayAvailable':previous in result}
               result['manifest.json']=json.dumps(manifest,ensure_ascii=False,indent=2).encode()
-              report += ['',f'Previous service day available: {previous in result}',f'Total JSON bytes: {sum(map(len,result.values())):,}','Structural checks only; not live status or full timetable certification.']
+              report += ['',f'Previous service day available: {previous in result}',f'Previous service day status: {previous_status}',f'Total JSON bytes: {sum(map(len,result.values())):,}','Structural checks only; not live status or full timetable certification.']
               return result,report
 
           def main():
@@ -194,11 +212,15 @@ jobs:
           if __name__=='__main__': main()
           PY
       - name: Commit validated schedules
-        if: inputs.publish == true
+        if: github.event_name == 'schedule' || inputs.publish == true
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- tra-data/
-          if git diff --cached --quiet; then exit 0; fi
+          if git diff --cached --quiet; then
+            echo 'Publication: no changes; existing files retained.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           git commit -m 'Update TRA ODS schedules'
           git push origin HEAD:main
+          echo "Publication: committed and pushed $(git rev-parse --short HEAD)." >> "$GITHUB_STEP_SUMMARY"
