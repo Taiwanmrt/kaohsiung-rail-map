@@ -1,4 +1,4 @@
-name: GTFS Freshness Check v0.1
+name: GTFS Freshness Check v0.2
 on:
   workflow_dispatch:
 permissions:
@@ -17,7 +17,7 @@ jobs:
           from pathlib import Path
           from tempfile import TemporaryDirectory
           MODES=('MRT','LRT','TRA','BUS')
-          SOURCES={'GitHub Mirror':'https://github.com/jcanizalez/tdx-gtfs-mirror/releases/download/latest/tw-gtfs.zip','Transitland':'https://gtfs-source-feeds.transit.land/taiwan-tdx.zip'}
+          SOURCES={'GitHub Mirror':'https://github.com/jcanizalez/tdx-gtfs-mirror/releases/download/latest/tw-gtfs.zip','Transitland direct':'https://gtfs-source-feeds.transit.land/taiwan-tdx.zip','Transitland latest API':'https://transit.land/api/v2/rest/feeds/f-tdx~tw/download_latest_feed_version'}
           LOCAL={f'TRA_{n}' for n in range(4290,4461,10)}
           def mode(r):
               rid,a,t=r['route_id'],r['agency_id'],r['route_type']
@@ -84,14 +84,21 @@ jobs:
                   return dict(counts=counts,stations=today_stations,routes=today_routes,route_total=Counter(routes.values()),trip_total=Counter(v[0] for v in trips.values()),freq=Counter(selected[t][0] for t in freq))
           def main():
               today=dt.datetime.now(ZoneInfo('Asia/Taipei')).date()
-              report=['# GTFS Freshness Check v0.1',f'Taiwan date: {today}','','14-day comparison; fixed-time trips passing structural checks only.']
+              report=['# GTFS Freshness Check v0.2',f'Taiwan date: {today}','','14-day comparison; fixed-time trips passing structural checks only.']
               successes=0
               for label,url in SOURCES.items():
                   report+=['',f'## {label}']
                   try:
                       with TemporaryDirectory() as tmp:
                           p=Path(tmp)/'feed.zip'; headers=Path(tmp)/'headers.txt'
-                          subprocess.run(['curl','--fail','--location','--retry','1','--connect-timeout','30','--max-time','480','--max-filesize','1500000000','--dump-header',str(headers),'-o',str(p),url],check=True)
+                          res=subprocess.run(['curl','--silent','--show-error','--fail','--location','--max-redirs','5','--connect-timeout','30','--max-time','480','--max-filesize','1500000000','--dump-header',str(headers),'-o',str(p),'--write-out','%{http_code} %{content_type} %{size_download}',url],capture_output=True,text=True)
+                          report.append(f'- curl exit: {res.returncode}; HTTP / content type / bytes: {res.stdout.strip()}')
+                          if res.returncode:
+                              report.append('- Error: '+res.stderr.strip()[:500])
+                              continue
+                          if not zipfile.is_zipfile(p):
+                              report.append('- Response is not a ZIP archive; skipped.')
+                              continue
                           report.append(f'- Archive bytes: {p.stat().st_size:,}')
                           with p.open('rb') as f: report.append('- SHA256: `'+hashlib.file_digest(f,'sha256').hexdigest()+'`')
                           # HTTP dates are informational, not proof of timetable freshness.
@@ -114,6 +121,6 @@ jobs:
               result='\n'.join(report)+'\n'; print(result)
               if os.environ.get('GITHUB_STEP_SUMMARY'):
                   with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write(result)
-              if not successes: raise SystemExit('Both sources failed')
+              if not successes: raise SystemExit('All sources failed')
           if __name__=='__main__': main()
           PY
