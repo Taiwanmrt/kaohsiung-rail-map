@@ -1,0 +1,73 @@
+name: TRA ODS Check v0.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect official daily timetable files
+        run: |
+          python - <<'PY'
+          import datetime as dt, json, os, re, hashlib, urllib.request, urllib.error
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin, urlparse
+          from zoneinfo import ZoneInfo
+          base='https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list'
+          today=dt.datetime.now(ZoneInfo('Asia/Taipei')).date()
+          report=['# TRA ODS Check v0.1',f'Taiwan date: {today}', 'No credentials; no data published.']
+          class Links(HTMLParser):
+              def __init__(self): super().__init__(); self.href=None; self.label=''; self.files={}
+              def handle_starttag(self,tag,attrs):
+                  if tag=='a': self.href=dict(attrs).get('href'); self.label=''
+              def handle_data(self,data):
+                  if self.href: self.label+=data
+              def handle_endtag(self,tag):
+                  if tag=='a':
+                      m=re.fullmatch(r'(\d{8})\.json',self.label.strip(),re.I)
+                      if m and self.href:
+                          url=urljoin(base,self.href)
+                          if urlparse(url).scheme=='https' and urlparse(url).hostname=='ods.railway.gov.tw': self.files[m.group(1)]=url
+                      self.href=None
+          def fetch(url,limit):
+              req=urllib.request.Request(url,headers={'User-Agent':'KaohsiungRailMap-ODS-diagnostic/0.1'})
+              with urllib.request.urlopen(req,timeout=30) as r:
+                  if urlparse(r.geturl()).hostname!='ods.railway.gov.tw': raise ValueError('Unexpected redirect host')
+                  data=r.read(limit+1)
+                  if len(data)>limit: raise ValueError('Response exceeds safety limit')
+                  return data,r.status,r.headers.get('Content-Type','')
+          def inspect(obj):
+              # Describe actual schema without assuming proprietary field names.
+              if isinstance(obj,list): return f'list, {len(obj)} entries; first entry keys: '+', '.join(map(str,obj[0].keys())) if obj and isinstance(obj[0],dict) else f'list, {len(obj)} entries'
+              if isinstance(obj,dict):
+                  return 'object; fields: '+ '; '.join(f'{k}: {type(v).__name__}'+(f' ({len(v)} entries; first keys: {list(v[0]) if v and isinstance(v[0],dict) else "n/a"})' if isinstance(v,list) else '') for k,v in obj.items())[:1800]
+              return type(obj).__name__
+          try:
+              data,status,kind=fetch(base,4_000_000)
+              p=Links(); p.feed(data.decode('utf-8-sig',errors='replace'))
+              dates=sorted(p.files)
+              report += [f'Catalog HTTP: {status}; type: {kind}',f'Dated JSON links: {len(dates)}',f'Calendar range: {dates[0]} – {dates[-1]}' if dates else 'No dated links parsed']
+              report += ['', '## Upcoming dates']
+              for i in range(14):
+                  day=(today+dt.timedelta(days=i)).strftime('%Y%m%d')
+                  report.append(f'- {day}: '+('listed' if day in p.files else 'not listed'))
+              report += ['', '## Download and schema tests']
+              for offset in (-1,0,1,7):
+                  day=(today+dt.timedelta(days=offset)).strftime('%Y%m%d')
+                  if day not in p.files: report.append(f'- {day}: no link'); continue
+                  try:
+                      raw,status,kind=fetch(p.files[day],30_000_000)
+                      obj=json.loads(raw.decode('utf-8-sig'))
+                      report += [f'### {day}',f'- HTTP {status}; {kind}; {len(raw):,} bytes',f'- SHA256: `{hashlib.sha256(raw).hexdigest()}`',f'- Schema: {inspect(obj)}']
+                      # Short sample of first record for field mapping, not a full file.
+                      sample=obj[0] if isinstance(obj,list) and obj else next((v[0] for v in obj.values() if isinstance(v,list) and v),None) if isinstance(obj,dict) else None
+                      if sample is not None: report += ['```json',json.dumps(sample,ensure_ascii=False)[:2500],'```']
+                  except Exception as e: report.append(f'- {day}: FAILED {type(e).__name__}: {str(e)[:250]}')
+          except Exception as e: report.append(f'Catalog FAILED: {type(e).__name__}: {str(e)[:250]}')
+          report += ['', '## Limitations','Listed dates do not prove coverage. This checks downloads and JSON structure only; station mapping, trip completeness and official accuracy are not yet validated. No TDX requests.']
+          text='\n'.join(report)+'\n'
+          print(text)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write(text)
+          PY
