@@ -1,4 +1,4 @@
-name: TRA ODS Data Builder v0.1
+name: TRA ODS Data Builder v0.2
 on:
   workflow_dispatch:
 permissions:
@@ -32,7 +32,7 @@ jobs:
                           if urlparse(url).scheme=='https' and urlparse(url).hostname=='ods.railway.gov.tw': self.files[m[1]]=url
                       self.href=None
           def fetch(url,limit):
-              req=urllib.request.Request(url,headers={'User-Agent':'KaohsiungRailMap-ODS-builder/0.1'})
+              req=urllib.request.Request(url,headers={'User-Agent':'KaohsiungRailMap-ODS-builder/0.2'})
               with urllib.request.urlopen(req,timeout=40) as r:
                   if urlparse(r.geturl()).hostname!='ods.railway.gov.tw': raise ValueError('Unexpected redirect host')
                   data=r.read(limit+1)
@@ -95,10 +95,53 @@ jobs:
               payload={'schema':1,'serviceDate':day,'timezone':'Asia/Taipei','source':'TRA ODS','updateTime':obj.get('UpdateTime'),'trips':valid}
               raw=json.dumps(payload,ensure_ascii=False,separators=(',',':')).encode()
               return dict(total=len(trains),valid=len(valid),excluded=excluded,rejected=sum(errors.values()),errors=errors,stations=local_seen,night=sum(any(s[2]>=86400 for s in r['stops']) for r in valid),duplicates=duplicates,raw=len(raw),gzip=len(gzip.compress(raw)),schema=list(schema),ids=ids,sample=sample,update=obj.get('UpdateTime'),valid_records=valid)
+
+          station_url='https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/0518b833e8964d53bfea3f7691aea0ee'
+          expected=dict(zip(sorted(local),'大湖 路竹 岡山 橋頭 楠梓 新左營 左營 內惟 美術館 鼓山 三塊厝 高雄 民族 科工館 正義 鳳山 後庄 九曲堂'.split()))
+          def station_rows(obj):
+              if isinstance(obj,dict):
+                  d={k.lower():v for k,v in obj.items()}
+                  if 'stationcode' in d and 'stationname' in d:
+                      yield str(d['stationcode']).strip().zfill(4),str(d['stationname']).strip(),str(d.get('stationename',''))
+                  for v in obj.values():
+                      if isinstance(v,(dict,list)): yield from station_rows(v)
+              elif isinstance(obj,list):
+                  for v in obj: yield from station_rows(v)
+          def station_check():
+              rows=list(station_rows(json.loads(fetch(station_url,10_000_000).decode('utf-8-sig'))))
+              report=['## Official station mapping',f'- Official rows parsed: {len(rows)}']
+              passed=0
+              for sid,name in expected.items():
+                  found=[(n,e) for i,n,e in rows if i==sid]
+                  ok=len(found)==1 and found[0][0]==name
+                  passed+=ok
+                  report.append(f'- {sid} {name}: {"PASS" if ok else "REVIEW"}; official: {found}')
+              report.append(f'- Exact matches: {passed}/18')
+              return report
+
+          def night_report(obj,records):
+              lookup={str(t.get('Train','')).strip():t for t in obj['TrainInfos']}
+              report=[]
+              for r in records:
+                  if not any(max(s[1:])>=86400 for s in r['stops']): continue
+                  t=lookup[r['train']]; seq=sorted(t['TimeInfos'],key=lambda s:int(s['Order']))
+                  crossings=[]; prev=None; previous_station=None
+                  for s in seq:
+                      for key in ('ARRTime','DEPTime'):
+                          val=clock(field(s,key,'DEPTTime' if key=='DEPTime' else 'ArrivalTime'))
+                          if prev is not None and val<prev and prev-val>=43200:
+                              crossings.append((previous_station,str(s['Station']),key))
+                          prev=val; previous_station=str(s['Station'])
+                  night=[(s[0],s[1],s[2]) for s in r['stops'] if max(s[1:])>=86400]
+                  report.append(f'- Train {r["train"]}: OverNightStn={t.get("OverNightStn")!r}; inferred crossings={crossings}; local overnight stops={night}')
+              return report or ['- No local overnight trains found']
+
           def main():
               today=dt.datetime.now(ZoneInfo('Asia/Taipei')).date()
               p=Links(); p.feed(fetch(base,4_000_000).decode('utf-8-sig'))
-              report=['# TRA ODS Data Builder v0.1',f'Taiwan date: {today}',f'Catalog dates: {len(p.files)}','No credentials; no TDX; no data published.']
+              report=['# TRA ODS Data Builder v0.2',f'Taiwan date: {today}',f'Catalog dates: {len(p.files)}','No credentials; no TDX; no data published.']
+              try: report += ['',*station_check()]
+              except Exception as e: report += ['',f'## Official station mapping FAILED: {type(e).__name__}: {e}']
               total=compressed=0; failures=0
               for offset in (-1,0,1,2,3,4,5,6):
                   day=(today+dt.timedelta(days=offset)).strftime('%Y%m%d')
@@ -111,6 +154,7 @@ jobs:
                       report += [f'- UpdateTime: {b["update"]}',f'- Source SHA256: `{hashlib.sha256(raw).hexdigest()}`',f'- All trains: {b["total"]}; local valid: {b["valid"]}; outside scope: {b["excluded"]}; rejected (all trains): {b["rejected"]}',f'- Local stations: {len(b["stations"])}/18; missing: {", ".join(sorted(local-b["stations"])) or "none"}',f'- Local trips after midnight: {b["night"]}; duplicate train numbers: {b["duplicates"]}',f'- Candidate JSON: {b["raw"]:,} bytes; gzip: {b["gzip"]:,} bytes']
                       if b['errors']: report += [f'- Rejection reasons: {dict(b["errors"].most_common(5))}']
                       if offset==0:
+                          report += ['- Overnight audit (raw marker and inferred crossing):',*night_report(obj,b['valid_records'])]
                           report += [f'- TimeInfos fields: {b["schema"]}',f'- Most frequent station IDs: {b["ids"].most_common(12)}']
                           for origin,target in [('4360','4400'),('4290','4460'),('4400','4360')]:
                               matches=[]
@@ -123,7 +167,7 @@ jobs:
                           if b['sample']: report += ['```json',json.dumps(b['sample'],ensure_ascii=False),'```']
                       if b['stations']!=local or not b['valid'] or b['rejected'] or b['duplicates']: failures+=1
                   except Exception as e: report += [f'- FAILED: {type(e).__name__}: {str(e)[:200]}']; failures+=1
-              report += ['', '## Totals',f'- Candidate JSON: {total:,} bytes; gzip: {compressed:,} bytes',f'- Days needing review: {failures}', '', '## Limitations','Station IDs are provisional TDX/GTFS four-digit codes; verify against official mapping. Midnight rollover inferred, not validated against OverNightStn. Rejections include out-of-area trains. Prior-day schedule not retained by this diagnostic. Train numbers not yet compared with live TDX. No accuracy or completeness guarantee. Data discarded; no publication.']
+              report += ['', '## Totals',f'- Candidate JSON: {total:,} bytes; gzip: {compressed:,} bytes',f'- Days needing review: {failures}', '', '## Limitations','Station names compared with official ODS directory; review exact matches. Overnight markers and inferred crossings are shown for review, not automatically certified. Rejections include out-of-area trains. Prior-day schedule not retained by this diagnostic. Train numbers not yet compared with live TDX. No accuracy or completeness guarantee. Data discarded; no publication.']
               text='\n'.join(report)+'\n'; print(text)
               with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write(text)
           if __name__=='__main__': main()
