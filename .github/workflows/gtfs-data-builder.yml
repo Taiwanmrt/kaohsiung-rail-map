@@ -1,0 +1,101 @@
+name: GTFS Data Builder v0.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download GTFS mirror
+        run: |
+          curl --fail --location --retry 2 --max-time 600 --max-filesize 1500000000 -o /tmp/tw-gtfs.zip https://github.com/jcanizalez/tdx-gtfs-mirror/releases/download/latest/tw-gtfs.zip
+          sha256sum /tmp/tw-gtfs.zip
+      - name: Build and validate candidate schedules
+        run: |
+          python - <<'PY'
+          import csv, io, zipfile, datetime as dt, os, re, json, gzip, hashlib
+          from collections import defaultdict, Counter
+          from zoneinfo import ZoneInfo
+          from pathlib import Path
+          source=Path(os.environ.get('GTFS_ARCHIVE','/tmp/tw-gtfs.zip'))
+          today=dt.datetime.now(ZoneInfo('Asia/Taipei')).date()
+          if os.environ.get('GTFS_TEST_DATE'): today=dt.date.fromisoformat(os.environ['GTFS_TEST_DATE'])
+          days=[today+dt.timedelta(days=i) for i in range(7)]
+          keys=[d.strftime('%Y%m%d') for d in days]
+          local={f'TRA_{n}' for n in range(4290,4461,10)}
+          with zipfile.ZipFile(source) as z:
+              names={n.rsplit('/',1)[-1]:n for n in z.namelist() if not n.endswith('/')}
+              def rows(name, optional=False):
+                  if name not in names:
+                      if optional: return
+                      raise ValueError('Missing '+name)
+                  with z.open(names[name]) as f:
+                      yield from csv.DictReader(io.TextIOWrapper(f,encoding='utf-8-sig',newline=''))
+              def mode(r):
+                  rid=r['route_id']
+                  if rid.startswith('KRTC_'): return 'MRT'
+                  if rid.startswith('KLRT_'): return 'LRT'
+                  if rid.startswith('TRA_') or r['agency_id']=='TRA': return 'TRA'
+              routes={r['route_id']:mode(r) for r in rows('routes.txt') if mode(r)}
+              trips={r['trip_id']:r for r in rows('trips.txt') if r['route_id'] in routes}
+              services={r['service_id'] for r in trips.values()}
+              active=defaultdict(set)
+              for r in rows('calendar.txt',True):
+                  if r['service_id'] in services:
+                      for d,k in zip(days,keys):
+                          if r['start_date']<=k<=r['end_date'] and r[d.strftime('%A').lower()]=='1': active[k].add(r['service_id'])
+              for r in rows('calendar_dates.txt',True):
+                  if r['date'] in keys and r['service_id'] in services:
+                      if r['exception_type']=='1': active[r['date']].add(r['service_id'])
+                      elif r['exception_type']=='2': active[r['date']].discard(r['service_id'])
+              wanted=set().union(*active.values())
+              trips={t:r for t,r in trips.items() if r['service_id'] in wanted}
+              stops={r['stop_id']:r for r in rows('stops.txt')}
+              frequency={r['trip_id'] for r in rows('frequencies.txt',True) if r['trip_id'] in trips}
+              def sec(s):
+                  if not re.fullmatch(r'\d+:\d{2}:\d{2}',s or ''): raise ValueError('invalid time')
+                  h,m,s=map(int,s.split(':'))
+                  if m>=60 or s>=60: raise ValueError('invalid time')
+                  return h*3600+m*60+s
+              timed=defaultdict(list); invalid=set()
+              for r in rows('stop_times.txt'):
+                  tid=r['trip_id']
+                  if tid not in trips: continue
+                  try:
+                      a,d=sec(r['arrival_time']),sec(r['departure_time']); seq=int(r['stop_sequence']); sid=r['stop_id']
+                      if a>d or sid not in stops or seq<0: raise ValueError('invalid row')
+                      timed[tid].append((seq,sid,a,d,r.get('pickup_type') or '0',r.get('drop_off_type') or '0'))
+                  except (ValueError,KeyError): invalid.add(tid)
+              valid={}; rejected=Counter(); overnight=Counter(); coverage=defaultdict(set)
+              for tid,t in trips.items():
+                  m=routes[t['route_id']]; rr=sorted(timed.get(tid,[]))
+                  if m=='TRA' and len({r[1] for r in rr if r[1] in local})<2: continue
+                  if tid in invalid or tid in frequency or len(rr)<2 or any(x[0]>=y[0] or x[3]>y[2] for x,y in zip(rr,rr[1:])):
+                      rejected[m]+=1; continue
+                  if m=='TRA': rr=[r for r in rr if r[1] in local]
+                  if len({r[1] for r in rr})<2: rejected[m]+=1; continue
+                  coverage[m].update(r[1] for r in rr)
+                  if any(r[3]>=86400 for r in rr): overnight[m]+=1
+                  valid[tid]=(m,t,rr)
+              report=['# GTFS Data Builder v0.1',f'Taiwan date: {today}',f'Archive bytes: {source.stat().st_size:,}','','## Validation (7-day window)', '| Mode | Valid trips | Rejected trips | Stations | After midnight trips |','|---|---:|---:|---:|---:|']
+              for m in ('MRT','LRT','TRA'):
+                  report.append(f'| {m} | {sum(v[0]==m for v in valid.values())} | {rejected[m]} | {len(coverage[m])} | {overnight[m]} |')
+              report+=['',f'TRA station coverage: {len(local & coverage["TRA"])}/18','','## Daily candidate JSON (bytes)', '| Date | MRT trips | LRT trips | TRA trips | JSON | Gzip |','|---|---:|---:|---:|---:|---:|']
+              total=0; zipped=0
+              for k in keys:
+                  records={m:[] for m in ('MRT','LRT','TRA')}; ids=set()
+                  for tid,(m,t,rr) in valid.items():
+                      if t['service_id'] not in active[k]: continue
+                      records[m].append([tid,t['route_id'],t.get('direction_id',''),[[sid,a,d,p,q] for _,sid,a,d,p,q in rr]])
+                      ids.update(r[1] for r in rr)
+                  payload={'schema':1,'serviceDate':k,'timezone':'Asia/Taipei','stations':{s:stops[s]['stop_name'] for s in sorted(ids)},'trips':records}
+                  raw=json.dumps(payload,ensure_ascii=False,separators=(',',':')).encode(); packed=gzip.compress(raw,mtime=0)
+                  total+=len(raw); zipped+=len(packed)
+                  report.append(f'| {k} | {len(records["MRT"])} | {len(records["LRT"])} | {len(records["TRA"])} | {len(raw):,} | {len(packed):,} |')
+              report+=['',f'Total JSON bytes: {total:,}',f'Total gzip bytes: {zipped:,}','','## Limitations','Candidate JSON is built in memory and discarded. No data uploaded or committed. A zero-count day means no usable schedule, not no trains. Stop sequence and time monotonicity checked; official accuracy, redistribution rights, source freshness, train-number mapping and daily completeness still require verification. TRA rejection count excludes trips without two valid local stations. BUS excluded. Seven-day window is a test choice, not a production requirement.']
+              report='\n'.join(report)+'\n'; print(report)
+              if os.environ.get('GITHUB_STEP_SUMMARY'):
+                  with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write(report)
+          PY
