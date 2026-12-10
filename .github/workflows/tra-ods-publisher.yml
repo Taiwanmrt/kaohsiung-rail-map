@@ -1,0 +1,204 @@
+name: TRA ODS Publisher v0.1
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish validated data to main (unchecked = preview only)
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: tra-ods-publisher
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and validate
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          python - <<'PY'
+          import datetime as dt, json, os, re, hashlib, gzip, urllib.request
+          from collections import Counter
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin, urlparse
+          from zoneinfo import ZoneInfo
+          base='https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list'
+          local={str(n) for n in range(4290,4461,10)}
+          class Links(HTMLParser):
+              def __init__(self): super().__init__(); self.href=None; self.label=''; self.files={}
+              def handle_starttag(self,tag,attrs):
+                  if tag=='a': self.href=dict(attrs).get('href'); self.label=''
+              def handle_data(self,data):
+                  if self.href: self.label+=data
+              def handle_endtag(self,tag):
+                  if tag=='a':
+                      m=re.fullmatch(r'(\d{8})\.json',self.label.strip(),re.I)
+                      if m and self.href:
+                          url=urljoin(base,self.href)
+                          if urlparse(url).scheme=='https' and urlparse(url).hostname=='ods.railway.gov.tw': self.files[m[1]]=url
+                      self.href=None
+          def fetch(url,limit):
+              req=urllib.request.Request(url,headers={'User-Agent':'KaohsiungRailMap-ODS-builder/0.2'})
+              with urllib.request.urlopen(req,timeout=40) as r:
+                  if urlparse(r.geturl()).hostname!='ods.railway.gov.tw': raise ValueError('Unexpected redirect host')
+                  data=r.read(limit+1)
+                  if len(data)>limit: raise ValueError('Response exceeds safety limit')
+                  return data
+          def field(row,*names):
+              d={k.lower():v for k,v in row.items()}
+              for n in names:
+                  if n.lower() in d: return d[n.lower()]
+              raise ValueError('Missing field '+ '/'.join(names))
+          def clock(v):
+              m=re.fullmatch(r'(\d{1,2}):(\d{2})(?::(\d{2}))?',str(v).strip())
+              if not m: raise ValueError('Invalid time '+str(v))
+              h,mn,s=map(int,(m[1],m[2],m[3] or '0'))
+              if h>47 or mn>59 or s>59: raise ValueError('Invalid clock')
+              return h*3600+mn*60+s
+          def normalize(t):
+              seq=field(t,'TimeInfos')
+              if not isinstance(seq,list) or not seq: raise ValueError('Empty TimeInfos')
+              parsed=[]
+              for r in seq:
+                  station=str(field(r,'Station','StationID')).strip()
+                  order=int(field(r,'Order','StopSequence'))
+                  parsed.append((order,station,clock(field(r,'ARRTime','ArrivalTime')),clock(field(r,'DEPTime','DEPTTime','DepartureTime'))))
+              parsed.sort()
+              if len({r[0] for r in parsed})!=len(parsed): raise ValueError('Duplicate stop order')
+              out=[]
+              prev=None; roll=0
+              for order,station,a,d in parsed:
+                  values=[]
+                  for val in (a,d):
+                      if prev is not None and val+roll<prev:
+                          if prev-(val+roll)<43200: raise ValueError('Backward time')
+                          roll+=86400
+                      prev=val+roll
+                      if prev>=172800: raise ValueError('Time exceeds 48 hours')
+                      values.append(prev)
+                  if station in local: out.append([station,*values])
+              if len({s[0] for s in out})<2: return None
+              number=str(field(t,'Train')).strip()
+              if not number: raise ValueError('Empty train number')
+              return {'train':number,'class':str(t.get('CarClass','')),'stops':out}
+          def build(obj,day):
+              trains=field(obj,'TrainInfos')
+              valid=[]; errors=Counter(); excluded=0; candidates=0; schema=Counter(); sample=None; ids=Counter(); local_seen=set()
+              for t in trains:
+                  seq=t.get('TimeInfos',[])
+                  if isinstance(seq,list):
+                      for r in seq:
+                          if isinstance(r,dict):
+                              schema.update(r.keys()); ids[str(r.get('Station',r.get('StationID','?')))]+=1
+                  try:
+                      rec=normalize(t)
+                      if rec is None: excluded+=1; continue
+                      candidates+=1; valid.append(rec); local_seen.update(s[0] for s in rec['stops'])
+                      if sample is None: sample=rec
+                  except (ValueError,TypeError,KeyError,AttributeError) as e: errors[str(e)[:100]]+=1
+              counts=Counter(r['train'] for r in valid)
+              duplicates=sum(n-1 for n in counts.values() if n>1)
+              payload={'schema':1,'serviceDate':day,'timezone':'Asia/Taipei','source':'TRA ODS','updateTime':obj.get('UpdateTime'),'trips':valid}
+              raw=json.dumps(payload,ensure_ascii=False,separators=(',',':')).encode()
+              return dict(total=len(trains),valid=len(valid),excluded=excluded,rejected=sum(errors.values()),errors=errors,stations=local_seen,night=sum(any(s[2]>=86400 for s in r['stops']) for r in valid),duplicates=duplicates,raw=len(raw),gzip=len(gzip.compress(raw)),schema=list(schema),ids=ids,sample=sample,update=obj.get('UpdateTime'),valid_records=valid)
+
+          station_url='https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/0518b833e8964d53bfea3f7691aea0ee'
+          expected=dict(zip(sorted(local),'大湖 路竹 岡山 橋頭 楠梓 新左營 左營 內惟 美術館 鼓山 三塊厝 高雄 民族 科工館 正義 鳳山 後庄 九曲堂'.split()))
+          def station_rows(obj):
+              if isinstance(obj,dict):
+                  d={k.lower():v for k,v in obj.items()}
+                  if 'stationcode' in d and 'stationname' in d:
+                      yield str(d['stationcode']).strip().zfill(4),str(d['stationname']).strip(),str(d.get('stationename',''))
+                  for v in obj.values():
+                      if isinstance(v,(dict,list)): yield from station_rows(v)
+              elif isinstance(obj,list):
+                  for v in obj: yield from station_rows(v)
+          def station_check():
+              rows=list(station_rows(json.loads(fetch(station_url,10_000_000).decode('utf-8-sig'))))
+              report=['## Official station mapping',f'- Official rows parsed: {len(rows)}']
+              passed=0
+              for sid,name in expected.items():
+                  found=[(n,e) for i,n,e in rows if i==sid]
+                  ok=len(found)==1 and found[0][0]==name
+                  passed+=ok
+                  report.append(f'- {sid} {name}: {"PASS" if ok else "REVIEW"}; official: {found}')
+              report.append(f'- Exact matches: {passed}/18')
+              return report
+
+          def night_report(obj,records):
+              lookup={str(t.get('Train','')).strip():t for t in obj['TrainInfos']}
+              report=[]
+              for r in records:
+                  if not any(max(s[1:])>=86400 for s in r['stops']): continue
+                  t=lookup[r['train']]; seq=sorted(t['TimeInfos'],key=lambda s:int(s['Order']))
+                  crossings=[]; prev=None; previous_station=None
+                  for s in seq:
+                      for key in ('ARRTime','DEPTime'):
+                          val=clock(field(s,key,'DEPTTime' if key=='DEPTime' else 'ArrivalTime'))
+                          if prev is not None and val<prev and prev-val>=43200:
+                              crossings.append((previous_station,str(s['Station']),key))
+                          prev=val; previous_station=str(s['Station'])
+                  night=[(s[0],s[1],s[2]) for s in r['stops'] if max(s[1:])>=86400]
+                  report.append(f'- Train {r["train"]}: OverNightStn={t.get("OverNightStn")!r}; inferred crossings={crossings}; local overnight stops={night}')
+              return report or ['- No local overnight trains found']
+
+
+          from pathlib import Path
+          SOURCE='https://data.gov.tw/dataset/6138'
+          LICENSE='https://data.gov.tw/license'
+          ATTR='Taiwan Railway Corporation (2026), Railway Timetable / 鐵路時刻表, ODS JSON; adapted by Kaohsiung Rail Map. Open Government Data License v1.0.'
+          def prepare(today, folder):
+              p=Links(); p.feed(fetch(base,4_000_000).decode('utf-8-sig'))
+              station_report=station_check()
+              if station_report[-1]!='- Exact matches: 18/18': raise ValueError('Station mapping failed')
+              result={}; report=['# TRA ODS Publisher v0.1',f'Taiwan date: {today}',*station_report,'','| Date | Trips | JSON bytes | Source update |','|---|---:|---:|---|']
+              for offset in range(14):
+                  date=today+dt.timedelta(days=offset); day=date.strftime('%Y%m%d')
+                  if day not in p.files: raise ValueError('Missing date '+day)
+                  raw=fetch(p.files[day],30_000_000); obj=json.loads(raw.decode('utf-8-sig')); b=build(obj,day)
+                  if b['stations']!=local or not b['valid'] or b['rejected'] or b['duplicates']: raise ValueError('Quality gate failed '+day)
+                  update=dt.datetime.fromisoformat(b['update'])
+                  if update.tzinfo is None: update=update.replace(tzinfo=ZoneInfo('Asia/Taipei'))
+                  if update.date()>today: raise ValueError('Future update timestamp '+day)
+                  payload={'schema':1,'serviceDate':date.isoformat(),'timezone':'Asia/Taipei','source':'TRA ODS','sourceUrl':SOURCE,'license':LICENSE,'attribution':ATTR,'updateTime':b['update'],'sourceSha256':hashlib.sha256(raw).hexdigest(),'trips':b['valid_records']}
+                  data=json.dumps(payload,ensure_ascii=False,separators=(',',':')).encode()
+                  result[date.isoformat()+'.json']=data
+                  report.append(f'| {date} | {b["valid"]} | {len(data)} | {b["update"]} |')
+              previous=(today-dt.timedelta(days=1)).isoformat()+'.json'
+              if (folder/previous).is_file():
+                  data=(folder/previous).read_bytes(); obj=json.loads(data)
+                  if obj.get('serviceDate')==previous[:-5] and obj.get('schema')==1 and obj.get('sourceUrl')==SOURCE and obj.get('trips'):
+                      result[previous]=data
+              manifest={'schema':1,'timezone':'Asia/Taipei','sourceUrl':SOURCE,'license':LICENSE,'attribution':ATTR,'dates':{k[:-5]:{'file':k,'sha256':hashlib.sha256(v).hexdigest()} for k,v in sorted(result.items())},'previousDayAvailable':previous in result}
+              result['manifest.json']=json.dumps(manifest,ensure_ascii=False,indent=2).encode()
+              report += ['',f'Previous service day available: {previous in result}',f'Total JSON bytes: {sum(map(len,result.values())):,}','Structural checks only; not live status or full timetable certification.']
+              return result,report
+
+          def main():
+              today=dt.datetime.now(ZoneInfo('Asia/Taipei')).date(); folder=Path('tra-data')
+              result,report=prepare(today,folder)
+              publish=os.environ.get('PUBLISH')=='true'
+              if publish:
+                  folder.mkdir(exist_ok=True)
+                  for k,v in result.items(): (folder/k).write_bytes(v)
+                  for f in folder.glob('????-??-??.json'):
+                      if re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json',f.name) and f.name not in result: f.unlink()
+              report.append('Publication requested: '+str(publish))
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write('\n'.join(report)+'\n')
+          if __name__=='__main__': main()
+          PY
+      - name: Commit validated schedules
+        if: inputs.publish == true
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- tra-data/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Update TRA ODS schedules'
+          git push origin HEAD:main
