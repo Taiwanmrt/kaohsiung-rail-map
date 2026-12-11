@@ -60,7 +60,11 @@
     "2026-12-23": {
       "file": "2026-12-23.json",
       "sha256": "712c2bf046f14a5aed34f4a806c192831945ad8f0e94b2b5e64fe326d8f89180"
+    },
+    "2026-12-24": {
+      "file": "2026-12-24.json",
+      "sha256": "903db6694e1fba2238eaaea9b266db5e147e4256766a55dcb314db721b1beccb"
     }
   },
-  "previousDayAvailable": false
+  "previousDayAvailable": true
 }
