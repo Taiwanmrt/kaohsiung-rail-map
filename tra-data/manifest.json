@@ -5,49 +5,45 @@
   "license": "https://data.gov.tw/license",
   "attribution": "Taiwan Railway Corporation (2026), Railway Timetable / 鐵路時刻表, ODS JSON; adapted by Kaohsiung Rail Map. Open Government Data License v1.0.",
   "dates": {
-    "2026-12-13": {
-      "file": "2026-12-13.json",
-      "sha256": "caf7c5cfd861dd1c104ccc825ace426664627abafadd19bd9d90514a0ab970fb"
-    },
     "2026-12-14": {
       "file": "2026-12-14.json",
       "sha256": "25d7f96157b9a4693d89e288b14087d916171f53a8ac7a0bdae8fa9b7bb16b56"
     },
     "2026-12-15": {
       "file": "2026-12-15.json",
-      "sha256": "2ade2e31f0a63fcc38d08bdad416e4be61abf6da34bf6453098715689ecd829b"
+      "sha256": "ef58a40bbc004890a96876454277811b876dc96ff90b8bf348a32a4cf0c64b63"
     },
     "2026-12-16": {
       "file": "2026-12-16.json",
-      "sha256": "46eeff271e9f00a895784a83444fdd7bdd315f97df8cb4ba8d3ed0828e629bdc"
+      "sha256": "20267aee18d543c14ed0fe7e5e69f535735537913268c0100125f16398c3acf7"
     },
     "2026-12-17": {
       "file": "2026-12-17.json",
-      "sha256": "f8c7e1e938c506debc83039a15b44ba10c6354493a53dcc94e2bd4ef2e73cd9d"
+      "sha256": "ae3088f414099e6e3beb3e8fbceda4adf5a6fcf0d7905666585b3094dfea7758"
     },
     "2026-12-18": {
       "file": "2026-12-18.json",
-      "sha256": "2a1b14bd61b68fea2d87d464a6d3f66513e6042532ad872a7ddceffb4bb435db"
+      "sha256": "55a5a23a4a154df331bf734269005174621dbcd5e7d0684c05773697ed5fdbec"
     },
     "2026-12-19": {
       "file": "2026-12-19.json",
-      "sha256": "62087b2ab75ace7d209f89bba634972b1b6ea76d5aea48342f70e0f4b788d781"
+      "sha256": "7a727f6a70fa6cd01c5313a2cc577b0dd3fd09dafee302c903d8c66ea6576767"
     },
     "2026-12-20": {
       "file": "2026-12-20.json",
-      "sha256": "a288228f54837d3b2c33bcd3cf17f1497c73ca61dbeab4ce7ee179313d38c7dc"
+      "sha256": "4b4552e6cde44579ee1571244ca5f0dc82b2bf743ca258f40fb4f7dbde66c767"
     },
     "2026-12-21": {
       "file": "2026-12-21.json",
-      "sha256": "4d413c23a0448c71295cc5281fff75036227e2b47c12ae25d7de3375264e5996"
+      "sha256": "f0acb217174d25d9a989c5955845368d305ac988036603861019ac10741cb447"
     },
     "2026-12-22": {
       "file": "2026-12-22.json",
-      "sha256": "e732e96b168e8cb321d0266a1edb48c73fdff02092e7b67a3c6ee303fa0380e5"
+      "sha256": "04ef5f0e0de0cde55d98357f60ee070b2bcf62a3d27656d05d8ea124d878023f"
     },
     "2026-12-23": {
       "file": "2026-12-23.json",
-      "sha256": "972ec865bb0d03536433340768a990db56084f7cb69a111c1dcdde53ec0e1dad"
+      "sha256": "98c9aace066588e7ae96c28283a5159fa81511f20dbd05c027e9071851f48e78"
     },
     "2026-12-24": {
       "file": "2026-12-24.json",
@@ -64,6 +60,10 @@
     "2026-12-27": {
       "file": "2026-12-27.json",
       "sha256": "1d37ea4174aa1bee201cb30c9b68f2a872cd16e80b1f457c70df67db161e3b84"
+    },
+    "2026-12-28": {
+      "file": "2026-12-28.json",
+      "sha256": "70166288be06290204e268e830c6095574261a81a8edc046190caed9e09c359b"
     }
   },
   "previousDayAvailable": true
