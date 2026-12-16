@@ -5,10 +5,6 @@
   "license": "https://data.gov.tw/license",
   "attribution": "Taiwan Railway Corporation (2026), Railway Timetable / 鐵路時刻表, ODS JSON; adapted by Kaohsiung Rail Map. Open Government Data License v1.0.",
   "dates": {
-    "2026-12-14": {
-      "file": "2026-12-14.json",
-      "sha256": "25d7f96157b9a4693d89e288b14087d916171f53a8ac7a0bdae8fa9b7bb16b56"
-    },
     "2026-12-15": {
       "file": "2026-12-15.json",
       "sha256": "ef58a40bbc004890a96876454277811b876dc96ff90b8bf348a32a4cf0c64b63"
@@ -19,19 +15,19 @@
     },
     "2026-12-17": {
       "file": "2026-12-17.json",
-      "sha256": "ae3088f414099e6e3beb3e8fbceda4adf5a6fcf0d7905666585b3094dfea7758"
+      "sha256": "c6cf7858cc2e8cfa64d7a6386946a8ce441df12ddab7bdf562cabebe4ad235b2"
     },
     "2026-12-18": {
       "file": "2026-12-18.json",
-      "sha256": "55a5a23a4a154df331bf734269005174621dbcd5e7d0684c05773697ed5fdbec"
+      "sha256": "c4fb926b1e8e851d6fe0ca9a873c0724297bc9e4267d097bceb6f2d0219f4168"
     },
     "2026-12-19": {
       "file": "2026-12-19.json",
-      "sha256": "7a727f6a70fa6cd01c5313a2cc577b0dd3fd09dafee302c903d8c66ea6576767"
+      "sha256": "6637a226803cc9a15fb1ccc6b0e70c2c85cb119e6d1be298f46a1bf3fc4125fa"
     },
     "2026-12-20": {
       "file": "2026-12-20.json",
-      "sha256": "4b4552e6cde44579ee1571244ca5f0dc82b2bf743ca258f40fb4f7dbde66c767"
+      "sha256": "9655a277a941f0f742b3fc82cc77e931226ff8a97a3a1e0fa80782f745ab3848"
     },
     "2026-12-21": {
       "file": "2026-12-21.json",
@@ -64,6 +60,10 @@
     "2026-12-28": {
       "file": "2026-12-28.json",
       "sha256": "70166288be06290204e268e830c6095574261a81a8edc046190caed9e09c359b"
+    },
+    "2026-12-29": {
+      "file": "2026-12-29.json",
+      "sha256": "3c40cea0f241c55bdf96e3dcdde02b5b7318cc6b92d4cf62fb85542533222598"
     }
   },
   "previousDayAvailable": true
