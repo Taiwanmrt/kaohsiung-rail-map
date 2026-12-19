@@ -5,10 +5,6 @@
   "license": "https://data.gov.tw/license",
   "attribution": "Taiwan Railway Corporation (2026), Railway Timetable / 鐵路時刻表, ODS JSON; adapted by Kaohsiung Rail Map. Open Government Data License v1.0.",
   "dates": {
-    "2026-12-18": {
-      "file": "2026-12-18.json",
-      "sha256": "c4fb926b1e8e851d6fe0ca9a873c0724297bc9e4267d097bceb6f2d0219f4168"
-    },
     "2026-12-19": {
       "file": "2026-12-19.json",
       "sha256": "6637a226803cc9a15fb1ccc6b0e70c2c85cb119e6d1be298f46a1bf3fc4125fa"
@@ -31,11 +27,11 @@
     },
     "2026-12-24": {
       "file": "2026-12-24.json",
-      "sha256": "7cf7c8d442e82a200a488022fa93fd7702dc127d7d7cbf74cc91d246d3db80a5"
+      "sha256": "e9ed6d5808f2e4a193afca7a9dece08e1f5cf7cf060f6241c111b29be169e198"
     },
     "2026-12-25": {
       "file": "2026-12-25.json",
-      "sha256": "e600be1b3fc76e95db48777c351e17e117ae73dd2d8b30913930b50fbb6b2e6f"
+      "sha256": "16c174b16ac7c6061f58606ecd232a0041670aa0edc0a343ad9778e6de6f2b7f"
     },
     "2026-12-26": {
       "file": "2026-12-26.json",
@@ -43,11 +39,11 @@
     },
     "2026-12-27": {
       "file": "2026-12-27.json",
-      "sha256": "1d37ea4174aa1bee201cb30c9b68f2a872cd16e80b1f457c70df67db161e3b84"
+      "sha256": "b6743ed5415b7f3293eb3a22d7237bf3e2af3bc96dc293d73eb4da1c8ca4dc35"
     },
     "2026-12-28": {
       "file": "2026-12-28.json",
-      "sha256": "70166288be06290204e268e830c6095574261a81a8edc046190caed9e09c359b"
+      "sha256": "a64c3cba5d0c0c1564976e9ff5583dd1f58c1130720d3c72a8d2c10f0d2487fd"
     },
     "2026-12-29": {
       "file": "2026-12-29.json",
@@ -59,11 +55,15 @@
     },
     "2026-12-31": {
       "file": "2026-12-31.json",
-      "sha256": "c1099677a9bfa4bd6b75719abff38857e7a7fc28d0801264aae02c14c85a0a8d"
+      "sha256": "ba8087ca6360ad1493aef2c114d9ed55ddec3c020b3b188c9a1c228dbeb30713"
     },
     "2027-01-01": {
       "file": "2027-01-01.json",
       "sha256": "91acd0c4419eb98f9bfda7c38b1058e87d51dd44d39bb0bae28f66806e26fae9"
+    },
+    "2027-01-02": {
+      "file": "2027-01-02.json",
+      "sha256": "2d41a3ce289fb8bbcfbcaa21d0c627adc0b86248deba2928b5df3f13055f4ee3"
     }
   },
   "previousDayAvailable": true
