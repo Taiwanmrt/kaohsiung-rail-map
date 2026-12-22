@@ -3,7 +3,7 @@
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
  * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
- * Worker v3.40 — shared durable TDX token manager; safe diagnostics.
+ * Worker v3.41 — shared durable TDX token manager; safe diagnostics.
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -385,12 +385,14 @@ const busSample = [["KHH35", "35", 0, ["KHH10003521351", "KHH100035116811", "KHH
 const testHash = '114511cff99be96cb109214334613d3ef921ae540998cf3963e6795dd955ade5';
 const testHeaders = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 function testText(text,status=200){
-  return new Response(text,{status,headers:{...testHeaders,'Content-Type':'text/plain; charset=utf-8'}});
+  const safe=text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TDX · 3.41</title><style>body{background:#101f31;color:#eef4ff;font:16px/1.45 system-ui;margin:16px auto;padding:0 14px;max-width:680px}main{white-space:pre-wrap;overflow-wrap:anywhere}b{color:#cfbbff}</style><b>Автобусы · 3.41</b><main>${safe}</main></html>`,{status,headers:{...testHeaders,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"}});
+
 }
 async function busDiagnostic(request,env){
   if(request.method==='GET') return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaohsiung · TDX</title>
   <style>body{background:#101f31;color:#f2f6ff;font:16px/1.5 system-ui;margin:10vh auto;padding:20px;max-width:420px}input,button{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;border:none;margin:8px 0;font:inherit}button{background:#cfbbff;color:#231448;font-weight:700}</style>
-  <h2>Автобусы · 35, 77, 70B</h2><p>Первый запуск проверит расписание, прогнозы и GPS. До трёх запросов к TDX. Повторное открытие покажет сохранённый отчёт.</p>
+  <h2>Автобусы · 35, 77, 70B · 3.41</h2><p>Первый запуск проверит расписание, прогнозы и GPS. До трёх запросов к TDX. Повторное открытие покажет сохранённый отчёт.</p>
   <form method="post"><label>Код проверки<input required type="password" name="code" autocomplete="off" maxlength="32"></label><button>Получить отчёт</button></form></html>`,{headers:{...testHeaders,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}});
   if(request.method!=='POST'||!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')||Number(request.headers.get('content-length'))>200) return testText('Формат запроса',400);
   const code = new URLSearchParams(await request.text()).get('code')?.trim()||'';
@@ -431,7 +433,7 @@ function summarizeBus(kind,rows){
   return lines.join('\n');
 }
 async function runBusTest(manager){
-  const storage=manager.ctx.storage,key='bus-diag-34717';
+  const storage=manager.ctx.storage,key='bus-diag-341';
   const prior=await storage.get(key);
   if(prior?.report) return testText(prior.report);
   let token;
@@ -444,25 +446,30 @@ async function runBusTest(manager){
   });
   if(locked) return testText(locked.report||'Проверка уже запущена. Откройте отчёт позже.');
   const out=['Kaohsiung · '+new Date().toLocaleString('ru-RU',{timeZone:'Asia/Taipei'})+' (Тайвань) · направление 0/1'];
-  let total=0,n=0;
+  let total=0,n=0,replies=0;
   for(const kind of ['EstimatedTimeOfArrival','RealTimeByFrequency','Schedule']){
     const url=new URL('https://tdx.transportdata.tw/api/basic/v2/Bus/'+kind+'/City/Kaohsiung');
     url.searchParams.set('$filter',"RouteUID eq 'KHH35' or RouteUID eq 'KHH77' or RouteUID eq 'KHH701'");
     url.searchParams.set('$format','JSON');
     n++;
+    let stage="отправка";
     try{
-      const response=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+      const response=await fetch(url.toString(),{headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(15000)});
+      replies++;
+      stage='чтение HTTP '+response.status;
       const bytes=await response.arrayBuffer();
       total+=bytes.byteLength;
       out.push('\n'+kind+' · HTTP '+response.status+' · '+bytes.byteLength+' B');
       if([401,403,429].includes(response.status)) break;
       if(!response.ok) continue;
+      stage='разбор JSON';
       const rows=JSON.parse(new TextDecoder().decode(bytes));
       if(!Array.isArray(rows)) throw Error();
+      stage='сверка остановок';
       out.push(summarizeBus(kind,rows));
-    }catch{out.push(kind+' · ошибка сети или формата данных')}
+    }catch(e){out.push(kind+' · '+stage+' · '+timetableErrorKind(e))}
   }
-  out.push('\nЗапросов к автобусным данным '+n+' · объём после распаковки '+total+' B');
+  out.push('\nПопыток '+n+' · ответов HTTP '+replies+' · объём после распаковки '+total+' B');
   const report=out.join('\n');
   await storage.put(key,{report});
   return testText(report);
@@ -478,7 +485,7 @@ export default {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return traJourneys(env,u);
     }
-    if (u.pathname === '/health') return json({ok:true, version:'3.40', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/health') return json({ok:true, version:'3.41', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
     if (u.pathname === '/bus-shape') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return selectedBusShape(env,u);
