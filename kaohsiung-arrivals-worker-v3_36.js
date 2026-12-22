@@ -3,7 +3,7 @@
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
  * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
- * Worker v3.39 — shared durable TDX token manager; safe diagnostics.
+ * Worker v3.40 — shared durable TDX token manager; safe diagnostics.
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -78,6 +78,7 @@ export class TdxTokenManager {
     return body.access_token;
   }
   async fetch(request) {
+    if(request.method==='POST' && new URL(request.url).pathname==='/bus-test') return runBusTest(this);
     // Private binding only; the public Worker does not forward arbitrary paths.
     if (request.method !== 'POST' || new URL(request.url).pathname !== '/token') return new Response(null,{status:404});
     try {
@@ -379,8 +380,97 @@ async function traJourneys(env,u){
  }catch(err){return timetableCatch(u,{available:false,origin,target,date,reason:'TRA timetable unavailable'},503,diagnostic,err);}
 }
 
+// Fixed diagnostic snapshot. No public token, arbitrary queries or vehicle IDs.
+const busSample = [["KHH35", "35", 0, ["KHH10003521351", "KHH100035116811", "KHH10003510711", "KHH100035142081", "KHH10003579291", "KHH100035142131", "KHH100035145531", "KHH10003510821", "KHH10003530761", "KHH10003522321", "KHH10003522421", "KHH10003522371", "KHH10003522381", "KHH10003522391", "KHH10003522401", "KHH10003522411", "KHH10003522431", "KHH10003522441", "KHH10003522451", "KHH10003522461", "KHH10003522471", "KHH10003532341", "KHH10003523081", "KHH10003522531", "KHH10003526141", "KHH10003522561", "KHH10003522571", "KHH10003522591", "KHH100035116271", "KHH10003531541"]], ["KHH35", "35", 1, ["KHH10003531542", "KHH100035191822", "KHH10003522592", "KHH100035174112", "KHH100035127592", "KHH100035173362", "KHH100035179732", "KHH10003523072", "KHH10003534622", "KHH10003522472", "KHH10003522462", "KHH10003522452", "KHH10003522932", "KHH10003522942", "KHH10003522972", "KHH10003522982", "KHH10003522992", "KHH10003523002", "KHH10003523012", "KHH10003523022", "KHH10003530342", "KHH10003510842", "KHH10003593122", "KHH100035145542", "KHH10003580302", "KHH10003560492", "KHH10003593132", "KHH100035116822", "KHH10003521512"]], ["KHH701", "70B", 0, ["KHH10070175951", "KHH10070124701", "KHH10070124091", "KHH10070124061", "KHH10070123991", "KHH10070121511", "KHH10070145301", "KHH10070112441", "KHH10070112471", "KHH10070112571", "KHH10070112621", "KHH10070112731", "KHH10070112761", "KHH10070112811", "KHH10070112821", "KHH1007017971", "KHH1007018011", "KHH1007018841", "KHH1007018871", "KHH1007018911", "KHH1007018951", "KHH1007011151", "KHH1007011221", "KHH1007011291", "KHH1007011301", "KHH100701178701", "KHH1007015541", "KHH1007015671", "KHH1007015801", "KHH1007016061", "KHH1007016291", "KHH1007016401", "KHH1007016941", "KHH10070124951", "KHH10070124981", "KHH10070179331", "KHH10070125001", "KHH10070125011", "KHH10070125061", "KHH10070129431", "KHH10070125131", "KHH10070125201", "KHH10070125821", "KHH10070125251", "KHH100701144671", "KHH10070125321"]], ["KHH701", "70B", 1, ["KHH10070125392", "KHH10070125422", "KHH100701144692", "KHH10070125552", "KHH10070125582", "KHH10070125672", "KHH10070129532", "KHH10070125722", "KHH10070125802", "KHH10070180262", "KHH100701172252", "KHH10070125892", "KHH100701202", "KHH100701472", "KHH100701692", "KHH100701872", "KHH1007011012", "KHH1007011202", "KHH1007015672", "KHH1007011562", "KHH100701178712", "KHH100701492", "KHH100701562", "KHH100701572", "KHH1007018442", "KHH1007018472", "KHH1007018502", "KHH1007018532", "KHH1007018562", "KHH1007017552", "KHH1007017582", "KHH10070113042", "KHH10070113052", "KHH10070113102", "KHH10070113112", "KHH10070113212", "KHH10070113222", "KHH10070113332", "KHH10070113352", "KHH10070121452", "KHH10070124712", "KHH10070124642", "KHH10070124662", "KHH10070124032", "KHH10070121242"]], ["KHH77", "77", 0, ["KHH10007735471", "KHH10007737431", "KHH10007738651", "KHH10007740211", "KHH10007736881", "KHH10007736901", "KHH10007740221", "KHH10007740251", "KHH10007740291", "KHH10007737671", "KHH10007744231", "KHH10007740321", "KHH10007740371", "KHH1000774651", "KHH1000774701", "KHH1000774711", "KHH10007739841", "KHH10007739901", "KHH10007739921", "KHH1000774921", "KHH10007736971", "KHH1000774331", "KHH10007727481", "KHH10007727641", "KHH10007727871", "KHH1000777001", "KHH1000777051", "KHH10007758781", "KHH100077251", "KHH1000771681", "KHH1000772951", "KHH1000774181", "KHH1000775631", "KHH1000777271", "KHH1000778241", "KHH1000779171", "KHH10007730841", "KHH10007730881", "KHH10007730891", "KHH10007739591", "KHH10007739631", "KHH1000772361"]], ["KHH77", "77", 1, ["KHH10007786182", "KHH10007786272", "KHH10007740622", "KHH10007740672", "KHH10007712912", "KHH10007712932", "KHH1000772342", "KHH10007725992", "KHH10007726212", "KHH10007726242", "KHH10007726362", "KHH10007726422", "KHH10007728702", "KHH10007729262", "KHH10007729712", "KHH10007730222", "KHH1000775992", "KHH1000776012", "KHH10007730312", "KHH10007730362", "KHH1000775002", "KHH10007736982", "KHH1000774422", "KHH10007740022", "KHH10007740042", "KHH10007740092", "KHH10007724342", "KHH10007724352", "KHH10007724422", "KHH10007740812", "KHH10007740862", "KHH10007744262", "KHH10007738372", "KHH10007740882", "KHH10007740912", "KHH10007740922", "KHH10007735592", "KHH10007735652", "KHH10007740942", "KHH10007740972", "KHH10007739512", "KHH10007738592", "KHH10007735302"]]];
+const testHash = '114511cff99be96cb109214334613d3ef921ae540998cf3963e6795dd955ade5';
+const testHeaders = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+function testText(text,status=200){
+  return new Response(text,{status,headers:{...testHeaders,'Content-Type':'text/plain; charset=utf-8'}});
+}
+async function busDiagnostic(request,env){
+  if(request.method==='GET') return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaohsiung · TDX</title>
+  <style>body{background:#101f31;color:#f2f6ff;font:16px/1.5 system-ui;margin:10vh auto;padding:20px;max-width:420px}input,button{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;border:none;margin:8px 0;font:inherit}button{background:#cfbbff;color:#231448;font-weight:700}</style>
+  <h2>Автобусы · 35, 77, 70B</h2><p>Первый запуск проверит расписание, прогнозы и GPS. До трёх запросов к TDX. Повторное открытие покажет сохранённый отчёт.</p>
+  <form method="post"><label>Код проверки<input required type="password" name="code" autocomplete="off" maxlength="32"></label><button>Получить отчёт</button></form></html>`,{headers:{...testHeaders,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}});
+  if(request.method!=='POST'||!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')||Number(request.headers.get('content-length'))>200) return testText('Формат запроса',400);
+  const code = new URLSearchParams(await request.text()).get('code')?.trim()||'';
+  const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code));
+  if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==testHash) return testText('Неверный код',403);
+  const ns=env.TDX_TOKEN_MANAGER;
+  return ns.get(ns.idFromName('tdx-shared-v1')).fetch('https://tdx-token.internal/bus-test',{method:'POST'});
+}
+function summarizeBus(kind,rows){
+  const lines=[];
+  let used=0;
+  for(const [uid,name,dir,stops] of busSample){
+    const a=rows.filter(r=>r.RouteUID===uid && (!r.SubRouteUID||r.SubRouteUID===uid) && r.Direction===dir);
+    used+=a.length;
+    const matched=r=>stops.includes(r.StopUID) && (r.StopSequence==null||stops[r.StopSequence-1]===r.StopUID);
+    const count=items=>new Set(items.filter(matched).map(r=>r.StopUID)).size;
+    let info='нет записей';
+    if(a.length && kind==='Schedule'){
+      const trips=a.flatMap(r=>r.Timetables||[]);
+      const times=trips.flatMap(t=>t.StopTimes||[]).filter(s=>s.ArrivalTime||s.DepartureTime);
+      const freq=a.flatMap(r=>r.Frequencys||r.Frequencies||[]);
+      const first=times.find(matched);
+      info=trips.length+' рейсов, интервалов '+freq.length+', время для '+count(times)+'/'+stops.length+' ост., несовпадений '+times.filter(t=>!matched(t)).length;
+      if(first) info+=' · №'+(stops.indexOf(first.StopUID)+1)+' '+(first.DepartureTime||first.ArrivalTime);
+      if(freq.length) info+=' · '+freq[0].StartTime+'–'+freq[0].EndTime;
+    }else if(a.length && kind==='EstimatedTimeOfArrival'){
+      const eta=a.filter(r=>matched(r)&&r.StopStatus===0&&Number.isFinite(r.EstimateTime)&&r.EstimateTime>=0).sort((x,y)=>x.EstimateTime-y.EstimateTime);
+      info='совпало '+count(a)+'/'+stops.length+' ост., прогноз '+count(eta)+', NextBusTime '+count(a.filter(r=>r.NextBusTime))+', ScheduledTime '+count(a.filter(r=>r.ScheduledTime));
+      if(eta.length) info+=' · №'+(stops.indexOf(eta[0].StopUID)+1)+' через '+eta[0].EstimateTime+' с';
+    }else if(a.length){
+      const gps=a.filter(r=>r.BusPosition?.PositionLat>21&&r.BusPosition.PositionLat<24&&r.BusPosition.PositionLon>119&&r.BusPosition.PositionLon<122);
+      info='координаты в регионе '+gps.length+'/'+a.length;
+    }
+    const stamp=a.map(r=>r.GPSTime||r.DataTime||r.SrcUpdateTime||r.UpdateTime).filter(Boolean).sort().pop();
+    lines.push(name+' / '+dir+' · '+info+(stamp?' · '+stamp:''));
+  }
+  if(used!==rows.length) lines.push('Другие варианты или направления '+(rows.length-used));
+  return lines.join('\n');
+}
+async function runBusTest(manager){
+  const storage=manager.ctx.storage,key='bus-diag-34717';
+  const prior=await storage.get(key);
+  if(prior?.report) return testText(prior.report);
+  let token;
+  try{token=await manager.getToken()}catch{return testText('Ошибка авторизации TDX. Повторите позже.',503)}
+  const locked=await storage.transaction(async tx=>{
+    const old=await tx.get(key);
+    if(old) return old;
+    await tx.put(key,{started:Date.now()});
+    return null;
+  });
+  if(locked) return testText(locked.report||'Проверка уже запущена. Откройте отчёт позже.');
+  const out=['Kaohsiung · '+new Date().toLocaleString('ru-RU',{timeZone:'Asia/Taipei'})+' (Тайвань) · направление 0/1'];
+  let total=0,n=0;
+  for(const kind of ['EstimatedTimeOfArrival','RealTimeByFrequency','Schedule']){
+    const url=new URL('https://tdx.transportdata.tw/api/basic/v2/Bus/'+kind+'/City/Kaohsiung');
+    url.searchParams.set('$filter',"RouteUID eq 'KHH35' or RouteUID eq 'KHH77' or RouteUID eq 'KHH701'");
+    url.searchParams.set('$format','JSON');
+    n++;
+    try{
+      const response=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+      const bytes=await response.arrayBuffer();
+      total+=bytes.byteLength;
+      out.push('\n'+kind+' · HTTP '+response.status+' · '+bytes.byteLength+' B');
+      if([401,403,429].includes(response.status)) break;
+      if(!response.ok) continue;
+      const rows=JSON.parse(new TextDecoder().decode(bytes));
+      if(!Array.isArray(rows)) throw Error();
+      out.push(summarizeBus(kind,rows));
+    }catch{out.push(kind+' · ошибка сети или формата данных')}
+  }
+  out.push('\nЗапросов к автобусным данным '+n+' · объём после распаковки '+total+' B');
+  const report=out.join('\n');
+  await storage.put(key,{report});
+  return testText(report);
+}
+
 export default {
   async fetch(request, env) {
+    if(new URL(request.url).pathname==='/bus-test') return busDiagnostic(request,env);
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: headers()});
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
     const u = new URL(request.url);
@@ -388,7 +478,7 @@ export default {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return traJourneys(env,u);
     }
-    if (u.pathname === '/health') return json({ok:true, version:'3.39', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/health') return json({ok:true, version:'3.40', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
     if (u.pathname === '/bus-shape') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return selectedBusShape(env,u);
