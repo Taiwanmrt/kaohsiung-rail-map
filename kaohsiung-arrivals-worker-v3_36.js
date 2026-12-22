@@ -3,7 +3,7 @@
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
  * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
- * Worker v3.41 — shared durable TDX token manager; safe diagnostics.
+ * Worker v3.42 — shared durable TDX token manager; safe diagnostics.
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -78,6 +78,8 @@ export class TdxTokenManager {
     return body.access_token;
   }
   async fetch(request) {
+    const internal=new URL(request.url);
+    if(internal.pathname==='/bus-eta')return sharedBus(this,internal.searchParams.get('uid'));
     if(request.method==='POST' && new URL(request.url).pathname==='/bus-test') return runBusTest(this);
     // Private binding only; the public Worker does not forward arbitrary paths.
     if (request.method !== 'POST' || new URL(request.url).pathname !== '/token') return new Response(null,{status:404});
@@ -475,17 +477,80 @@ async function runBusTest(manager){
   return testText(report);
 }
 
+// Only known route IDs. One shared snapshot for both directions, no vehicle identifiers.
+const knownBusIds=new Set('KHH100 KHH1001 KHH11 KHH1111 KHH112 KHH1121 KHH1122 KHH1123 KHH1124 KHH114 KHH116 KHH12 KHH122 KHH123 KHH131 KHH132 KHH133 KHH15100 KHH15101 KHH15102 KHH15103 KHH15104 KHH15105 KHH15111 KHH15112 KHH15115 KHH15117 KHH15120 KHH15127 KHH15136 KHH15137 KHH15149 KHH15155 KHH15158 KHH15162 KHH15163 KHH15165 KHH15166 KHH15179 KHH15181 KHH15182 KHH15184 KHH15185 KHH15188 KHH15190 KHH15191 KHH15192 KHH15193 KHH15194 KHH15195 KHH15196 KHH15197 KHH15198 KHH15199 KHH15201 KHH15202 KHH15203 KHH15204 KHH15205 KHH15208 KHH15216 KHH15217 KHH15218 KHH15219 KHH15220 KHH15221 KHH15222 KHH15223 KHH15224 KHH15225 KHH15226 KHH15227 KHH15228 KHH15229 KHH15230 KHH15231 KHH15232 KHH15233 KHH15234 KHH15235 KHH15236 KHH15237 KHH15238 KHH15239 KHH15240 KHH15241 KHH15242 KHH15500 KHH15600 KHH15603 KHH16 KHH160 KHH1601 KHH161 KHH162 KHH179 KHH2061 KHH2062 KHH2071 KHH2072 KHH210 KHH2102 KHH211 KHH2111 KHH2112 KHH2113 KHH213 KHH214 KHH217 KHH2171 KHH2173 KHH2174 KHH218 KHH2181 KHH219 KHH2192 KHH221 KHH224 KHH23 KHH239 KHH24 KHH243 KHH245 KHH25 KHH253 KHH2533 KHH26 KHH260 KHH28 KHH291 KHH292 KHH3 KHH30 KHH301 KHH3011 KHH31 KHH33 KHH35 KHH36 KHH362 KHH3621 KHH3623 KHH3624 KHH38 KHH381 KHH382 KHH39 KHH411 KHH4134 KHH4135 KHH50 KHH503 KHH5031 KHH504 KHH509 KHH5091 KHH5092 KHH52 KHH521 KHH523 KHH532 KHH56 KHH561 KHH6 KHH60 KHH6001 KHH601 KHH602 KHH6021 KHH6022 KHH6023 KHH603 KHH604 KHH605 KHH609 KHH61 KHH631 KHH6311 KHH682 KHH69 KHH691 KHH692 KHH7 KHH70 KHH7002 KHH701 KHH7021 KHH703 KHH72 KHH73 KHH731 KHH732 KHH76 KHH77 KHH771 KHH8001 KHH8008 KHH8009 KHH801 KHH8010 KHH8012 KHH8015 KHH8017 KHH8020 KHH8021 KHH8023 KHH8025 KHH8026 KHH8028 KHH8029 KHH8032 KHH8033 KHH8035 KHH8036 KHH8041 KHH8042 KHH8043 KHH8046 KHH8048 KHH8049 KHH806 KHH8062 KHH8063 KHH8069 KHH807 KHH8071 KHH8072 KHH8073 KHH8074 KHH8075 KHH8077 KHH81 KHH810 KHH8100 KHH811 KHH812 KHH8121 KHH82 KHH8200 KHH821 KHH8211 KHH829 KHH83 KHH830 KHH831 KHH833 KHH836 KHH8361 KHH85 KHH8501 KHH8502 KHH8505 KHH8506 KHH852 KHH8531 KHH8532 KHH8533 KHH856 KHH8561 KHH857 KHH8571 KHH858 KHH8581 KHH8582 KHH86 KHH860 KHH8601 KHH8602 KHH861 KHH862 KHH8621 KHH865 KHH867 KHH8671 KHH868 KHH8681 KHH869 KHH87 KHH871 KHH8711 KHH8712 KHH8713 KHH8714 KHH872 KHH8733 KHH875 KHH876 KHH878 KHH879 KHH90 KHH901 KHH9011 KHH908 KHH911 KHH9111 KHH9112 KHH912 KHH9121 KHH9122 KHH916 KHH9161 KHH917 KHH918 KHH9181 KHH92 KHH9201 KHH9203 KHH9204 KHH9206 KHH9208 KHH96 KHH97 KHH9701 KHH9702 KHH9703 KHH98'.split(' '));
+function busReply(body,status=200){
+ return Response.json(body,{status,headers:{...headers(),'Cache-Control':'no-store'}});
+}
+function busTime(value){
+ if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT/.test(value))return null;
+ return Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(value)?value:value+'+08:00')||null;
+}
+function cleanBusRows(rows,uid){
+ const result=[];
+ for(const r of rows){
+  if(r.RouteUID!==uid||(r.SubRouteUID&&r.SubRouteUID!==uid)||![0,1].includes(r.Direction)||!r.StopUID)continue;
+  const at=busTime(r.DataTime)||busTime(r.SrcUpdateTime)||busTime(r.UpdateTime);
+  if(!at)continue;
+  const eta=r.StopStatus===0&&String(r.PlateNumb)!=='-1'&&Number.isFinite(r.EstimateTime)&&r.EstimateTime>=0?at+1000*r.EstimateTime:null;
+  result.push({dir:r.Direction,id:r.StopUID,seq:r.StopSequence??null,status:r.StopStatus,at,eta,next:busTime(r.NextBusTime)});
+ }
+ return result;
+}
+async function busSnapshot(manager,uid){
+ const store=manager.ctx.storage,key='bus-v1:'+uid;
+ const old=await store.get(key);
+ if(old&&Date.now()-old.fetched<60000)return old;
+ const allowed=await store.transaction(async tx=>{
+  const now=Date.now(),recent=(await tx.get('bus-quota')||[]).filter(t=>now-t<60000);
+  if(recent.length>=2||now<(await tx.get('bus-pause')||0))return false;
+  await tx.put('bus-quota',[...recent,now]);return true;
+ });
+ if(!allowed)return {error:429};
+ const token=await manager.getToken();
+ const url=new URL('https://tdx.transportdata.tw/api/basic/v2/Bus/EstimatedTimeOfArrival/City/Kaohsiung');
+ url.searchParams.set('$filter',"RouteUID eq '"+uid+"'");
+ url.searchParams.set('$format','JSON');
+ const res=await fetch(url.toString(),{headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)});
+ if(res.status===429){
+  await store.put('bus-pause',Date.now()+1000*retrySeconds(res.headers.get('Retry-After')));
+  return {error:429};
+ }
+ if(!res.ok)return {error:503};
+ const rows=await res.json();
+ if(!Array.isArray(rows))return {error:502};
+ const data={uid,fetched:Date.now(),rows:cleanBusRows(rows,uid)};
+ await store.put(key,data);
+ return data;
+}
+async function sharedBus(manager,uid){
+ if(!knownBusIds.has(uid))return busReply({error:400},400);
+ manager.busPending??=new Map();
+ if(!manager.busPending.has(uid)){
+  manager.busPending.set(uid,busSnapshot(manager,uid).catch(()=>({error:503})).finally(()=>manager.busPending.delete(uid)));
+ }
+ const data=await manager.busPending.get(uid);
+ return busReply(data,data.error||200);
+}
+
 export default {
   async fetch(request, env) {
     if(new URL(request.url).pathname==='/bus-test') return busDiagnostic(request,env);
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: headers()});
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
     const u = new URL(request.url);
+    if(u.pathname==='/bus-eta'){
+      const uid=u.searchParams.get('uid');
+      if(!knownBusIds.has(uid))return busReply({error:400},400);
+      const ns=env.TDX_TOKEN_MANAGER;
+      try{return await ns.get(ns.idFromName('tdx-shared-v1')).fetch('https://tdx-token.internal/bus-eta?uid='+uid)}
+      catch{return busReply({error:503},503)}
+    }
     if (u.pathname === '/tra-journeys') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return traJourneys(env,u);
     }
-    if (u.pathname === '/health') return json({ok:true, version:'3.41', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/health') return json({ok:true, version:'3.42', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
     if (u.pathname === '/bus-shape') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return selectedBusShape(env,u);
