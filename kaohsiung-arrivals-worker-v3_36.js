@@ -3,7 +3,7 @@
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
  * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
- * Worker v3.44 — shared durable TDX token manager; safe diagnostics.
+ * Worker v3.45 — shared durable TDX token manager; safe diagnostics.
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -489,19 +489,42 @@ function busTime(value){
  if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT/.test(value))return null;
  return Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(value)?value:value+'+08:00')||null;
 }
-function cleanBusRows(rows,uid){
+function vehicleKey(value){
+ const key=String(value??'').trim().toUpperCase();
+ return !key||['-1','0','N/A','UNKNOWN','NULL','-'].includes(key)?null:key;
+}
+async function vehicleIds(uid,token){
+ const enc=new TextEncoder(),day=Math.floor(Date.now()/86400000),ids=new Map();
+ const secret=await crypto.subtle.importKey('raw',enc.encode(token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return plate=>{
+  if(!ids.has(plate))ids.set(plate,crypto.subtle.sign('HMAC',secret,enc.encode([uid,day,plate].join('|'))).then(sig=>
+   Array.from(new Uint8Array(sig,0,10),x=>x.toString(16).padStart(2,'0')).join('')));
+  return ids.get(plate);
+ };
+}
+function estimatedVehicle(r){
+ const plate=vehicleKey(r.PlateNumb);
+ const matches=(Array.isArray(r.Estimates)?r.Estimates:[]).filter(x=>x&&x.EstimateTime===r.EstimateTime);
+ const candidates=new Set([plate,...matches.map(x=>vehicleKey(x.PlateNumb))].filter(Boolean));
+ if(candidates.size!==1||matches.some(x=>x.VehicleStopStatus===0&&x.EstimateTime===0))return null;
+ return [...candidates][0];
+}
+async function cleanBusRows(rows,uid,token){
+ const identify=await vehicleIds(uid,token);
+
  const result=[];
  for(const r of rows){
   if(r.RouteUID!==uid||(r.SubRouteUID&&r.SubRouteUID!==uid)||![0,1].includes(r.Direction)||!r.StopUID)continue;
   const at=busTime(r.DataTime)||busTime(r.SrcUpdateTime)||busTime(r.UpdateTime);
   if(!at)continue;
   const eta=r.StopStatus===0&&String(r.PlateNumb)!=='-1'&&Number.isFinite(r.EstimateTime)&&r.EstimateTime>=0?at+1000*r.EstimateTime:null;
-  result.push({dir:r.Direction,id:r.StopUID,seq:r.StopSequence??null,status:r.StopStatus,at,eta,next:busTime(r.NextBusTime)});
+  const plate=eta!=null?estimatedVehicle(r):null;
+  result.push({vehicle:plate?await identify(plate):null,dir:r.Direction,id:r.StopUID,seq:r.StopSequence??null,status:r.StopStatus,at,eta,next:busTime(r.NextBusTime)});
  }
  return result;
 }
 async function busSnapshot(manager,uid){
- const store=manager.ctx.storage,key='bus-v1:'+uid;
+ const store=manager.ctx.storage,key='bus-v2:'+uid;
  const old=await store.get(key);
  if(old&&Date.now()-old.fetched<60000)return old;
  const waitSeconds=await store.transaction(async tx=>{
@@ -524,7 +547,7 @@ async function busSnapshot(manager,uid){
  if(!res.ok)return {error:503};
  const rows=await res.json();
  if(!Array.isArray(rows))return {error:502};
- const data={uid,fetched:Date.now(),rows:cleanBusRows(rows,uid)};
+ const data={uid,fetched:Date.now(),rows:await cleanBusRows(rows,uid,token)};
  await store.put(key,data);
  return data;
 }
@@ -541,25 +564,22 @@ async function sharedBus(manager,uid){
 
 // Only route-scoped, anonymous, time-limited positions leave the proxy.
 async function cleanVehicles(rows,uid,token){
- const now=Date.now(),seen=new Map(),enc=new TextEncoder();
+ const now=Date.now(),seen=new Map();
  for(const r of rows){
   if(r.RouteUID!==uid||(r.SubRouteUID&&r.SubRouteUID!==uid)||![0,1].includes(r.Direction))continue;
   if(r.DutyStatus===2||[1,2,4,5,91,98,99,101].includes(r.BusStatus))continue;
   const lat=r.BusPosition?.PositionLat,lon=r.BusPosition?.PositionLon,at=busTime(r.GPSTime);
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<21.8||lat>23.6||lon<119.9||lon>121.3||!at||at<now-120000||at>now+15000)continue;
-  const key=String(r.PlateNumb||'').trim();
+  const key=vehicleKey(r.PlateNumb);
   if(!key||key==='-1'||(seen.get(key)?.at||0)>=at)continue;
   const angle=r.Azimuth;
   seen.set(key,{lat,lon,at,dir:r.Direction,heading:Number.isFinite(angle)&&angle>=0&&angle<360?angle:null});
  }
- const secret=await crypto.subtle.importKey('raw',enc.encode(token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- return Promise.all(Array.from(seen,async ([plate,v])=>{
-  const signed=await crypto.subtle.sign('HMAC',secret,enc.encode([uid,Math.floor(now/86400000),plate].join('|')));
-  return {...v,id:Array.from(new Uint8Array(signed,0,10),x=>x.toString(16).padStart(2,'0')).join('')};
- }));
+ const identify=await vehicleIds(uid,token);
+ return Promise.all(Array.from(seen,async ([plate,v])=>({...v,id:await identify(plate)})));
 }
 async function vehicleSnapshot(manager,uid){
- const store=manager.ctx.storage,key='gps-v1:'+uid;
+ const store=manager.ctx.storage,key='gps-v2:'+uid;
  const old=await store.get(key);
  if(old&&Date.now()-old.fetched<60000)return old;
  const wait=await store.transaction(async tx=>{
@@ -613,7 +633,7 @@ export default {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return traJourneys(env,u);
     }
-    if (u.pathname === '/health') return json({ok:true, version:'3.44', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/health') return json({ok:true, version:'3.45', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
     if (u.pathname === '/bus-shape') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return selectedBusShape(env,u);
