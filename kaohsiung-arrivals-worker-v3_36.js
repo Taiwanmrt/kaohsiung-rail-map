@@ -3,7 +3,7 @@
  * Deploy to Cloudflare Workers; set Secrets TDX_CLIENT_ID and TDX_CLIENT_SECRET.
  * No API credentials should ever be copied into the GitHub Pages index.html.
  * Endpoints: /health, /arrivals?mode=mrt|lrt|tra&station=R8|C8|T-LZ, /train-stops, /departures, /bus-shape
- * Worker v3.43 — shared durable TDX token manager; safe diagnostics.
+ * Worker v3.44 — shared durable TDX token manager; safe diagnostics.
  * Supports KRTC MRT, KLRT and TRA departures; verifies TRA stop sequence.
  */
 const ORIGIN = 'https://taiwanmrt.github.io';
@@ -79,6 +79,7 @@ export class TdxTokenManager {
   }
   async fetch(request) {
     const internal=new URL(request.url);
+    if(internal.pathname==='/bus-vehicles')return sharedVehicles(this,internal.searchParams.get('uid'));
     if(internal.pathname==='/bus-eta')return sharedBus(this,internal.searchParams.get('uid'));
     if(request.method==='POST' && new URL(request.url).pathname==='/bus-test') return runBusTest(this);
     // Private binding only; the public Worker does not forward arbitrary paths.
@@ -538,24 +539,81 @@ async function sharedBus(manager,uid){
  return busReply({...data,refreshMs:Math.max(0,60000-(Date.now()-data.fetched))});
 }
 
+// Only route-scoped, anonymous, time-limited positions leave the proxy.
+async function cleanVehicles(rows,uid,token){
+ const now=Date.now(),seen=new Map(),enc=new TextEncoder();
+ for(const r of rows){
+  if(r.RouteUID!==uid||(r.SubRouteUID&&r.SubRouteUID!==uid)||![0,1].includes(r.Direction))continue;
+  if(r.DutyStatus===2||[1,2,4,5,91,98,99,101].includes(r.BusStatus))continue;
+  const lat=r.BusPosition?.PositionLat,lon=r.BusPosition?.PositionLon,at=busTime(r.GPSTime);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<21.8||lat>23.6||lon<119.9||lon>121.3||!at||at<now-120000||at>now+15000)continue;
+  const key=String(r.PlateNumb||'').trim();
+  if(!key||key==='-1'||(seen.get(key)?.at||0)>=at)continue;
+  const angle=r.Azimuth;
+  seen.set(key,{lat,lon,at,dir:r.Direction,heading:Number.isFinite(angle)&&angle>=0&&angle<360?angle:null});
+ }
+ const secret=await crypto.subtle.importKey('raw',enc.encode(token),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return Promise.all(Array.from(seen,async ([plate,v])=>{
+  const signed=await crypto.subtle.sign('HMAC',secret,enc.encode([uid,Math.floor(now/86400000),plate].join('|')));
+  return {...v,id:Array.from(new Uint8Array(signed,0,10),x=>x.toString(16).padStart(2,'0')).join('')};
+ }));
+}
+async function vehicleSnapshot(manager,uid){
+ const store=manager.ctx.storage,key='gps-v1:'+uid;
+ const old=await store.get(key);
+ if(old&&Date.now()-old.fetched<60000)return old;
+ const wait=await store.transaction(async tx=>{
+  const now=Date.now(),until=Math.max((await tx.get('gps-until'))||0,(await tx.get('bus-pause'))||0);
+  if(until>now)return Math.ceil((until-now)/1000);
+  await tx.put('gps-until',now+60000);return 0;
+ });
+ if(wait)return {error:429,retryAfter:wait};
+ const token=await manager.getToken();
+ const url=new URL('https://tdx.transportdata.tw/api/basic/v2/Bus/RealTimeByFrequency/City/Kaohsiung');
+ url.searchParams.set('$filter',"RouteUID eq '"+uid+"'");
+ url.searchParams.set('$format','JSON');
+ const res=await fetch(url.toString(),{headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)});
+ if(res.status===429){
+  const retryAfter=retrySeconds(res.headers.get('Retry-After'));
+  await store.put('gps-until',Date.now()+1000*Math.max(60,retryAfter));
+  return {error:429,retryAfter:Math.max(60,retryAfter)};
+ }
+ if(!res.ok)return {error:503};
+ const rows=await res.json();
+ if(!Array.isArray(rows))return {error:502};
+ const data={uid,fetched:Date.now(),vehicles:await cleanVehicles(rows,uid,token)};
+ await store.put(key,data);return data;
+}
+async function sharedVehicles(manager,uid){
+ if(!knownBusIds.has(uid))return busReply({error:400},400);
+ manager.gpsPending??=new Map();
+ if(!manager.gpsPending.has(uid)){
+  manager.gpsPending.set(uid,vehicleSnapshot(manager,uid).catch(()=>({error:503})).finally(()=>manager.gpsPending.delete(uid)));
+ }
+ const data=await manager.gpsPending.get(uid);
+ if(data.error)return busReply(data,data.error);
+ const now=Date.now();
+ return busReply({...data,vehicles:data.vehicles.filter(v=>now-v.at<120000),refreshMs:Math.max(1000,60000-(now-data.fetched))});
+}
+
 export default {
   async fetch(request, env) {
     if(new URL(request.url).pathname==='/bus-test') return busDiagnostic(request,env);
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: headers()});
     if (request.method !== 'GET') return json({error:'Method not allowed'},405);
     const u = new URL(request.url);
-    if(u.pathname==='/bus-eta'){
+    if(u.pathname==='/bus-eta'||u.pathname==='/bus-vehicles'){
       const uid=u.searchParams.get('uid');
       if(!knownBusIds.has(uid))return busReply({error:400},400);
       const ns=env.TDX_TOKEN_MANAGER;
-      try{return await ns.get(ns.idFromName('tdx-shared-v1')).fetch('https://tdx-token.internal/bus-eta?uid='+uid)}
+      try{return await ns.get(ns.idFromName('tdx-shared-v1')).fetch('https://tdx-token.internal'+u.pathname+'?uid='+uid)}
       catch{return busReply({error:503},503)}
     }
     if (u.pathname === '/tra-journeys') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return traJourneys(env,u);
     }
-    if (u.pathname === '/health') return json({ok:true, version:'3.43', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
+    if (u.pathname === '/health') return json({ok:true, version:'3.44', tokenManagerConfigured:!!env.TDX_TOKEN_MANAGER, service:'Kaohsiung arrival proxy', credentialsConfigured:!!(env.TDX_CLIENT_ID && env.TDX_CLIENT_SECRET)});
     if (u.pathname === '/bus-shape') {
       if (!env.TDX_CLIENT_ID || !env.TDX_CLIENT_SECRET) return json({error:'TDX credentials are not configured'},503);
       return selectedBusShape(env,u);
