@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kaohsiung Rail Map"><meta name="mobile-web-app-capable" content="yes"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Kaohsiung Rail Map · 3.47.35.1</title><meta name="theme-color" content="#101a29"><style>
+<!DOCTYPE html><html lang="en"><head><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kaohsiung Rail Map"><meta name="mobile-web-app-capable" content="yes"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Kaohsiung Rail Map · 3.47.37</title><meta name="theme-color" content="#101a29"><style>
 :root{color-scheme:dark;--bg:#0d1624;--panel:#172438;--border:#31425b;--text:#eaf2fc;--sub:#a3b5cb;--red:#fd6578;--orange:#ffa947;--lrt:#4acb96;--tra:#80b9f8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,'Segoe UI',sans-serif}header{padding:18px 16px 12px;max-width:1200px;margin:auto}h1{font-size:21px;margin:0 0 4px;letter-spacing:-.03em}.muted{color:var(--sub);font-size:12px;margin:0}.app{max-width:1200px;margin:auto;display:grid;grid-template-columns:320px 1fr;gap:12px;padding:0 12px 16px}.panel,.mapPanel{background:var(--panel);border:1px solid var(--border);border-radius:16px;overflow:hidden}.panel{padding:16px;align-self:start}.label{font-size:11px;color:var(--sub);margin-bottom:5px;display:block}.field{margin-bottom:13px}select{width:100%;background:#0d1829;border:1px solid #4a5f77;color:white;border-radius:10px;padding:12px 10px;font-size:13px}.actions{display:flex;gap:8px;margin-bottom:14px}button{border:1px solid #4b617c;background:#233650;color:#fff;border-radius:9px;padding:10px 12px;cursor:pointer;font:inherit}button:active{transform:scale(.98)}button.primary{background:#3b7ddd;border:0;flex:1}.legend{display:flex;gap:7px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}.pill{font-size:11px;border-radius:30px;border:1px solid #56697c;padding:5px 9px}.result{margin-top:12px;min-height:92px}.result h3{font-size:14px;margin:0 0 9px}.result p{margin:6px 0;color:var(--sub);font-size:12px;line-height:1.5}.step{display:flex;align-items:flex-start;gap:9px;margin-top:10px;font-size:12px}.step .dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px;margin-top:4px}.small{font-size:11px;line-height:1.55;color:var(--sub)}.mapPanel{position:relative;min-height:660px}.toolbar{position:absolute;right:10px;top:10px;z-index:5;display:flex;gap:6px}.toolbar button{padding:8px 11px;background:#17283ddd;backdrop-filter:blur(8px)}.mapwrap{height:min(80vh,880px);min-height:640px;touch-action:none;overflow:hidden;position:relative;cursor:grab}.mapwrap:active{cursor:grabbing}#map{display:block;width:100%;height:100%;user-select:none}.mapBg{fill:var(--bg)}.track{fill:none;stroke-width:7;opacity:.6;stroke-linecap:round;stroke-linejoin:round}.track.r{stroke:var(--red)}.track.o{stroke:var(--orange)}.track.c{stroke:var(--lrt)}.track.t{stroke:var(--tra);stroke-dasharray:12 6}.connector{stroke:#b9c8da;stroke-width:2.5;stroke-dasharray:4 5;opacity:.65}.station{cursor:pointer}.station circle{fill:#16283b;stroke-width:2.5}.station .hit{stroke:none;fill:transparent}.station text{font-size:10px;fill:#b6c4d7;paint-order:stroke;stroke:#101d2e;stroke-width:3px;stroke-linejoin:round;pointer-events:none}.station.major text{font-size:12px;font-weight:650;fill:#f1f5fb}.station.active circle:not(.hit){fill:#fff;stroke:#fff}.route{fill:none;stroke:#f9f9fb;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 7px #ffffffa8);pointer-events:none}.route.walk{stroke:#f9f9fb;stroke-width:5;stroke-dasharray:3 9}.selection{fill:#fff;stroke:#101d2e;stroke-width:4}.tip{position:absolute;bottom:8px;left:10px;right:10px;text-align:center;font-size:11px;color:#bdd0e4;background:#111f31e8;border-radius:9px;padding:8px}.notice{background:#20364a;border-left:3px solid #f4b754;border-radius:6px;padding:9px;margin:12px 0;font-size:11px;line-height:1.45;color:#d9e5f2}a{color:#a9cfff}footer{max-width:1200px;margin:0 auto;padding:0 15px 20px;color:var(--sub);font-size:11px;line-height:1.5}@media(max-width:800px){.app{display:flex;flex-direction:column}.panel{width:100%}.mapPanel{width:100%}.mapwrap{height:68vh;min-height:470px}header{padding:15px 15px 12px}h1{font-size:19px}.legend{padding:10px 0}.result{min-height:0}}
 
 /* Minimal map-first interface */
@@ -1301,7 +1301,7 @@ body[data-theme="light"] .help-dialog{background:#f6faff;color:#17344d;border-co
 body[data-theme="light"] .help-dialog h3,body[data-theme="light"] .help-entry>.ui-icon,body[data-theme="light"] .help-text-symbol{color:#25547e}
 body[data-theme="light"] .help-note,body[data-theme="light"] .help-how p{color:#49647d}
 body[data-theme="light"] .help-head button{background:#e2edf7;color:#17344d;border-color:#95b4d0}
-</style></head><body><header><h1>Kaohsiung Rail Map <span style="font-size:11px;color:#9db4cf;font-weight:500">3.47.35.1</span></h1><p class="muted">Tap two stations. See your route directly on the diagram. / 點選兩個車站，查看路線。</p></header><main class="app"><aside class="panel"><div class="lang-switch" aria-label="Language"><button id="langEn" aria-pressed="true" type="button">English</button><button id="langZh" aria-pressed="false" type="button">繁體中文</button></div><div class="field"><label class="label" for="from">FROM / 起點</label><input id="fromSearch" class="search" type="search" placeholder="Search or choose station / 搜尋或選擇車站" autocomplete="off" aria-label="From station" aria-expanded="false" aria-controls="fromSuggestions"><button type="button" class="station-list-toggle" id="fromListToggle" aria-label="Show all departure stations" title="All stations / 所有車站">▾</button><div class="suggestions" id="fromSuggestions" hidden></div><select id="from" class="original-select" aria-hidden="true" tabindex="-1"></select></div><div class="field"><label class="label" for="to">TO / 終點</label><input id="toSearch" class="search" type="search" placeholder="Search or choose station / 搜尋或選擇車站" autocomplete="off" aria-label="To station" aria-expanded="false" aria-controls="toSuggestions"><button type="button" class="station-list-toggle" id="toListToggle" aria-label="Show all destination stations" title="All stations / 所有車站">▾</button><div class="suggestions" id="toSuggestions" hidden></div><select id="to" class="original-select" aria-hidden="true" tabindex="-1"></select></div><div class="actions"><button id="swap" title="Swap stations">⇅</button><button id="clear" title="Clear">✕</button></div><div id="routeMenuBar" class="route-menu-bar" hidden><button type="button" id="routeMenuToggle" aria-expanded="false" aria-controls="routeOptions">Routes ▾</button><button type="button" id="mapOnlyEnter" aria-label="Map only" title="Map only">⛶</button></div><div id="routeOptions" class="route-options" hidden aria-label="Alternative routes"></div><button class="details-toggle" id="detailsToggle" aria-expanded="false" aria-controls="detailsContent">Show details / 顯示詳細資訊 ▾ <span class="build-tag">v3.47.35.1</span></button><div class="details-content" id="detailsContent" hidden><div class="legend"><span class="pill" style="color:var(--red)">● MRT Red</span><span class="pill" style="color:var(--orange)">● MRT Orange</span><span class="pill" style="color:var(--lrt)">● LRT</span><span class="pill" style="color:var(--tra)">● TRA</span></div><section id="result" class="result" aria-live="polite"><h3>Choose two stations</h3><p>Tap a station on the map to select the starting point, then the destination. Or use the menus.</p></section><div class="notice">⚠ This is an <b>experimental schematic</b>, not a live journey planner. TRA services may skip stations; walking connections may involve a street-level walk; R8–C8 distance is unverified. TRA station order is schematic and not every service stops at every station. Only O7/O8 ↔ C32 have a confirmed approximate walking distance (~500 m). Only broad, non-official time estimates are shown; no live schedules or fares. Check real services before travelling.</div><p class="small">Tip: drag the map to pan and use + / − to zoom. Touch-friendly station targets are larger than the visible circles.</p></div></aside><section class="mapPanel"><nav class="mode-switch" aria-label="Map mode / 地圖模式"><button type="button" id="railMode" aria-pressed="true">Rail Map / 路線圖</button><button type="button" id="cityMode" aria-pressed="false">City Map / 城市地圖</button><button type="button" id="helpOpen" class="icon-btn" aria-label="Symbols and help" title="Symbols and help">?</button></nav><div class="toolbar"><button id="zoomIn" aria-label="Zoom in">＋</button><button id="zoomOut" aria-label="Zoom out">－</button><button id="reset" aria-label="Reset map zoom and position" title="Reset map zoom and position">↺ Fit</button></div><div id="mapOnlyTop"><button type="button" id="mapOnlyExit">← Show controls</button><button type="button" id="mapOnlyRouteToggle" aria-expanded="false" aria-controls="mapOnlyRouteOptions" hidden>Routes ▾</button><div id="mapOnlyRouteOptions" hidden></div></div><div id="mapwrap" class="mapwrap"><svg id="map" viewBox="0 0 1100 1140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schematic diagram of Kaohsiung MRT, LRT and urban TRA"><rect class="mapBg" x="-2000" y="-2000" width="5000" height="5000"/><g id="lines"></g><g id="walks"></g><g id="routes"></g><g id="stations"></g></svg><div class="tip">Schematic only · Locations approximate · not to scale · 示意路網圖</div></div><div class="city-view" id="cityView" hidden>
+</style></head><body><header><h1>Kaohsiung Rail Map <span style="font-size:11px;color:#9db4cf;font-weight:500">3.47.37</span></h1><p class="muted">Tap two stations. See your route directly on the diagram. / 點選兩個車站，查看路線。</p></header><main class="app"><aside class="panel"><div class="lang-switch" aria-label="Language"><button id="langEn" aria-pressed="true" type="button">English</button><button id="langZh" aria-pressed="false" type="button">繁體中文</button></div><div class="field"><label class="label" for="from">FROM / 起點</label><input id="fromSearch" class="search" type="search" placeholder="Search or choose station / 搜尋或選擇車站" autocomplete="off" aria-label="From station" aria-expanded="false" aria-controls="fromSuggestions"><button type="button" class="station-list-toggle" id="fromListToggle" aria-label="Show all departure stations" title="All stations / 所有車站">▾</button><div class="suggestions" id="fromSuggestions" hidden></div><select id="from" class="original-select" aria-hidden="true" tabindex="-1"></select></div><div class="field"><label class="label" for="to">TO / 終點</label><input id="toSearch" class="search" type="search" placeholder="Search or choose station / 搜尋或選擇車站" autocomplete="off" aria-label="To station" aria-expanded="false" aria-controls="toSuggestions"><button type="button" class="station-list-toggle" id="toListToggle" aria-label="Show all destination stations" title="All stations / 所有車站">▾</button><div class="suggestions" id="toSuggestions" hidden></div><select id="to" class="original-select" aria-hidden="true" tabindex="-1"></select></div><div class="actions"><button id="swap" title="Swap stations">⇅</button><button id="clear" title="Clear">✕</button></div><div id="routeMenuBar" class="route-menu-bar" hidden><button type="button" id="routeMenuToggle" aria-expanded="false" aria-controls="routeOptions">Routes ▾</button><button type="button" id="mapOnlyEnter" aria-label="Map only" title="Map only">⛶</button></div><div id="routeOptions" class="route-options" hidden aria-label="Alternative routes"></div><button class="details-toggle" id="detailsToggle" aria-expanded="false" aria-controls="detailsContent">Show details / 顯示詳細資訊 ▾ <span class="build-tag">v3.47.37</span></button><div class="details-content" id="detailsContent" hidden><div class="legend"><span class="pill" style="color:var(--red)">● MRT Red</span><span class="pill" style="color:var(--orange)">● MRT Orange</span><span class="pill" style="color:var(--lrt)">● LRT</span><span class="pill" style="color:var(--tra)">● TRA</span></div><section id="result" class="result" aria-live="polite"><h3>Choose two stations</h3><p>Tap a station on the map to select the starting point, then the destination. Or use the menus.</p></section><div class="notice">⚠ This is an <b>experimental schematic</b>, not a live journey planner. TRA services may skip stations; walking connections may involve a street-level walk; R8–C8 distance is unverified. TRA station order is schematic and not every service stops at every station. Only O7/O8 ↔ C32 have a confirmed approximate walking distance (~500 m). Only broad, non-official time estimates are shown; no live schedules or fares. Check real services before travelling.</div><p class="small">Tip: drag the map to pan and use + / − to zoom. Touch-friendly station targets are larger than the visible circles.</p></div></aside><section class="mapPanel"><nav class="mode-switch" aria-label="Map mode / 地圖模式"><button type="button" id="railMode" aria-pressed="true">Rail Map / 路線圖</button><button type="button" id="cityMode" aria-pressed="false">City Map / 城市地圖</button><button type="button" id="helpOpen" class="icon-btn" aria-label="Symbols and help" title="Symbols and help">?</button></nav><div class="toolbar"><button id="zoomIn" aria-label="Zoom in">＋</button><button id="zoomOut" aria-label="Zoom out">－</button><button id="reset" aria-label="Reset map zoom and position" title="Reset map zoom and position">↺ Fit</button></div><div id="mapOnlyTop"><button type="button" id="mapOnlyExit">← Show controls</button><button type="button" id="mapOnlyRouteToggle" aria-expanded="false" aria-controls="mapOnlyRouteOptions" hidden>Routes ▾</button><div id="mapOnlyRouteOptions" hidden></div></div><div id="mapwrap" class="mapwrap"><svg id="map" viewBox="0 0 1100 1140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schematic diagram of Kaohsiung MRT, LRT and urban TRA"><rect class="mapBg" x="-2000" y="-2000" width="5000" height="5000"/><g id="lines"></g><g id="walks"></g><g id="routes"></g><g id="stations"></g></svg><div class="tip">Schematic only · Locations approximate · not to scale · 示意路網圖</div></div><div class="city-view" id="cityView" hidden>
 <div class="city-search"><input id="placeSearch" type="search" placeholder="Address or place / 地址或地點" aria-label="Place to find"><button id="placeGo" type="button">Find</button></div>
 <div id="placeResults" class="city-results" aria-live="polite"></div>
 <p id="cityPickHint" class="city-pick-hint">Tap the map to choose an exact destination if the address is not found.</p><div class="city-walkbar city-walkbar-main"><button type="button" id="walkRoute">Show walking route</button><button type="button" id="walkClear">Clear walk</button></div><div id="walkStatus" class="city-status city-status-main" aria-live="polite">Tap a destination: walking directions will start from your selected station or the nearest mapped station.</div><div id="cityFrameSlot" class="city-large-map"></div>
@@ -1454,7 +1454,7 @@ window.visualViewport?.addEventListener('scroll',alignOpenSuggestions);
 
 const routeOptions=document.getElementById('routeOptions');
 const detailsToggle=document.getElementById('detailsToggle'),detailsContent=document.getElementById('detailsContent');
-detailsToggle.addEventListener('click',()=>{const opened=detailsContent.hidden;detailsContent.hidden=!opened;detailsToggle.setAttribute('aria-expanded',String(opened));detailsToggle.innerHTML=(opened?(lang==='zh'?'隱藏詳細資訊 ▴':'Hide details ▴'):(lang==='zh'?'顯示詳細資訊 ▾':'Show details ▾'))+' <span class="build-tag">v3.47.35.1</span>'});
+detailsToggle.addEventListener('click',()=>{const opened=detailsContent.hidden;detailsContent.hidden=!opened;detailsToggle.setAttribute('aria-expanded',String(opened));detailsToggle.innerHTML=(opened?(lang==='zh'?'隱藏詳細資訊 ▴':'Hide details ▴'):(lang==='zh'?'顯示詳細資訊 ▾':'Show details ▾'))+' <span class="build-tag">v3.47.37</span>'});
 function options(el){const empty=document.createElement('option');empty.value='';empty.textContent='Select station / 選擇車站';el.append(empty);for(const name of allseq){const group=document.createElement('optgroup');group.label={red:'MRT Red',orange:'MRT Orange',lrt:'LRT Circular',tra:'TRA Urban'}[name];DATA[name].forEach(([id,en,zh])=>{let o=document.createElement('option');o.value=id;o.textContent=id+' · '+en+' / '+zh;group.appendChild(o)});el.append(group)}}
 options(from);options(to);
 let next='from';
@@ -2596,7 +2596,7 @@ function updateHelpLanguage(){
  document.getElementById('helpTitle').textContent=t('Symbols & help','圖例與說明');
  document.getElementById('helpClose').setAttribute('aria-label',t('Close help','關閉說明'));
  document.getElementById('helpBody').innerHTML=
-  '<p class="help-note help-version"><strong>Kaohsiung Rail Map · v3.47.35.1</strong></p>'+
+  '<p class="help-note help-version"><strong>Kaohsiung Rail Map · v3.47.37</strong></p>'+
   '<h3>'+t('Main controls','主要操作')+'</h3><div class="help-grid">'+
   helpEntry('search',t('Search & directions','搜尋與路線規劃'))+
   helpEntry('layers',t('Map layers / Find transport','地圖圖層／搜尋交通'))+
@@ -2630,7 +2630,7 @@ function updateHelpLanguage(){
   '<h4>'+t('Find a place or plan a journey','搜尋地點或規劃旅程')+'</h4><p>'+t('In City Map, tap the magnifier. Search for a station, place or address, or choose on the map. Select a result and use ↗ for Directions. Set From and To, then choose Transit or Walking when available. The header ‹ starts a fresh place search; × ends it. The side tab keeps your route.','在城市地圖點選放大鏡，搜尋車站、地點或地址，或在地圖選點。選擇結果後按 ↗ 規劃路線。設定起點與終點，再選擇可用的大眾運輸或步行。標題列 ‹ 返回全新地點搜尋；× 結束搜尋。側邊箭頭保留路線。')+'</p>'+
   '<h4>'+t('Find transport','搜尋交通')+'</h4><p>'+t('Open Map layers, choose transport types, then Find transport. Enter a station, bus number or stop. Bus stops appear progressively as you zoom in. Tap a stop for its bus routes.','開啟地圖圖層、選擇交通類型，再按搜尋交通。輸入車站、路線號碼或站牌名稱。放大地圖可顯示更多站牌。點選站牌查看公車路線。')+'</p>'+
   '<h4>'+t('Choose bus stops','選擇公車上下車站')+'</h4><p>'+t('Select a bus and direction. Use Choose boarding stop or Nearest stop, then Choose exit stop. Search or tap a stop later in that route. Clear ride removes the exit selection; tap another stop to change boarding. The header ‹ returns to transport results; × closes the route.','選擇公車與方向。按選擇上車站或最近站牌，再選擇下車站。搜尋或點選同方向較後面的站牌。清除乘車計畫會取消下車站；點選另一站可變更上車站。標題列 ‹ 返回交通搜尋結果；× 關閉路線。')+'</p>'+
-  '<h4>'+t('Rail Map','路線圖')+'</h4><p>'+t('Switch to Rail Map, select two stations or use the magnifier. Tap a station to inspect available arrivals and the journey time card to compare routes. Clear removes the selected journey.','切換至路線圖，點選兩個車站或使用放大鏡。點選車站查看可用的到站資訊，點選旅程時間卡片比較路線。清除可移除所選旅程。')+'</p></details>';
+  '<h4>'+t('Rail Map','路線圖')+'</h4><p>'+t('Switch to Rail Map, select two stations or use the magnifier. Tap a station to inspect available arrivals and the journey time card to compare routes. Clear removes the selected journey. Open station boards update automatically; the countdown runs locally. If live data is unavailable, automatic retries slow down.','切換至路線圖，點選兩個車站或使用放大鏡。點選車站查看可用的到站資訊，點選旅程時間卡片比較路線。清除可移除所選旅程。開啟的車站資訊會自動更新，倒數時間在裝置上計算。無法取得即時資料時，會延長自動重試間隔。')+'</p></details>';
 }
 function closeHelp(){helpBackdrop.hidden=true;document.body.classList.remove('help-shown');previousHelpFocus?.focus()}
 document.getElementById('helpOpen').addEventListener('click',()=>{previousHelpFocus=document.activeElement;updateHelpLanguage();helpBackdrop.hidden=false;document.body.classList.add('help-shown');document.getElementById('helpClose').focus()});
@@ -2666,7 +2666,7 @@ function applyLanguage(nextLanguage){
  setIconButton('walkRoute','walk',t.walk,false);
  setIconButton('walkClear','x',t.clear,true);
  const opened=!detailsContent.hidden;
- detailsToggle.innerHTML=(opened?(lang==='zh'?'隱藏詳細資訊 ▴':'Hide details ▴'):t.details+' ▾')+' <span class="build-tag">v3.47.35.1</span>';
+ detailsToggle.innerHTML=(opened?(lang==='zh'?'隱藏詳細資訊 ▴':'Hide details ▴'):t.details+' ▾')+' <span class="build-tag">v3.47.37</span>';
  for(const el of stationLabels){const st=stations.get(el.parentNode.dataset.id);if(st)el.textContent=st.id+' '+(lang==='zh'?st.zh:st.en)}
  // Recalculate for language or a real viewport-size change, never for pan/zoom.
  fixedLabelPositions.clear();fixedLabelsReady=false;layoutMapLabelsOnce();render();
@@ -4481,8 +4481,40 @@ arrivalBubble.setAttribute('role','status');arrivalBubble.setAttribute('aria-liv
 wrap.appendChild(arrivalBubble);
 for(const eventName of ['pointerdown','touchstart','click'])arrivalBubble.addEventListener(eventName,e=>e.stopPropagation());
 const liveArrivalCache=new Map();
-// A brief MRT/LRT retry is useful after a network failure; never poll TDX every 3 seconds.
-const arrivalLastAttempt=new Map();
+// Station-board network policy, independent of the local countdown ticker.
+const railPollState=new Map();
+let railBlockedUntil=0;
+function railNetworkActive(id){
+ return arrivalStationId()===id&&!document.hidden&&!wrap.hidden&&navigator.onLine!==false;
+}
+function railPollDue(key){
+ return Date.now()>=Math.max(railBlockedUntil,railPollState.get(key)?.next||0);
+}
+function railPollRecord(key,result){
+ const old=railPollState.get(key),failures=result==='error'?(old?.failures||0)+1:0;
+ const empty=result==='empty'?(old?.empty||0)+1:0;
+ const delay=failures?Math.min(120000,30000*2**Math.min(failures-1,2)):
+  empty?Math.min(60000,30000*empty):30000;
+ railPollState.set(key,{next:Date.now()+delay,failures,empty});
+}
+function railRetryAfter(response){
+ const value=response.headers?.get('Retry-After');
+ const now=Date.now();
+ let delay=0;
+ if(value){
+  delay=/^\d+$/.test(value.trim())?Number(value)*1000:Math.max(0,Date.parse(value)-now)||0;
+ }
+ if(response.status===429||delay>0)railBlockedUntil=Math.max(railBlockedUntil,now+Math.max(60000,delay));
+}
+async function railFetchJSON(url){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(!response.ok){railRetryAfter(response);throw Error('HTTP '+response.status);}
+  return await response.json();
+ }finally{clearTimeout(timer)}
+}
 const arrivalLastResult=new Map();
 const arrivalInFlight=new Set();
 let arrivalRequestSerial=0;
@@ -4568,7 +4600,7 @@ function hideArrivalBubble(){arrivalBubble.classList.remove('visible','tra-expan
 function inspectArrivalStation(id){
  if(!stations.has(id))return;
  if(inspectedArrivalStation===id){inspectedArrivalStation=null;++arrivalRequestSerial;hideArrivalBubble();return}
- inspectedArrivalStation=id;traExpanded=false;lastTRAData=null;
+ hideArrivalBubble();inspectedArrivalStation=id;
  void updateArrivalDisplay();
 }
 function selectedTravelDirection(id){
@@ -4672,11 +4704,14 @@ function arrivalFeedback(id,kind,when){
  kind==='refreshing'?(isZh?'正在更新列車資訊…':'Refreshing train times…'):
  kind==='empty'?(isZh?'目前沒有即時列車資料 · 將自動重試':'No live-board trains · checking again automatically'):
  kind==='stale'?(isZh?'暫無新資料 · 顯示上次資料':'No new live data · showing last received'):
- kind==='error'?(isZh?'暫時無法取得即時資料 · 將自動重試':'Live times temporarily unavailable · retrying automatically'):
+ kind==='error'?(isZh?'暫時無法取得即時資料 · 將自動重試':'Live times temporarily unavailable · retrying automatically')+(checked?(isZh?' · 上次接收 ':' · Last received ')+checked:''):
  (isZh?'資料更新時間 ':'Last checked ')+(checked||'—');
  row.append(label);
  if(kind==='error'){
   const btn=document.createElement('button');btn.type='button';btn.className='arrival-retry';btn.textContent=isZh?'重試':'Retry';
+  const next=Math.max(railBlockedUntil,railPollState.get('live:'+id)?.next||0);
+  btn.disabled=!railNetworkActive(id)||Date.now()<next;
+  if(btn.disabled)btn.title=isZh?'稍後可重試':'Retry available after the network cooldown';
   btn.onclick=e=>{e.stopPropagation();void updateArrivalDisplay(true)};
   row.append(btn);
  }
@@ -4686,7 +4721,7 @@ function arrivalFeedbackFromState(id){
  const result=arrivalLastResult.get(id);
  const entry=liveArrivalCache.get(id);
  arrivalFeedback(id,arrivalInFlight.has(id)?(entry?'refreshing':'loading'):
- result==='error'?'error':result==='empty'?'stale':result==='no-trains'?'empty':'ok',entry?.time||null);
+ result==='error'||!railNetworkActive(id)||(!entry&&!railPollDue('live:'+id))?'error':result==='empty'?'stale':result==='no-trains'?'empty':'ok',entry?.time||null);
 }
 function bubbleHeading(id){
  const st=stations.get(id);arrivalBubble.replaceChildren();arrivalBubble.classList.add('visible');
@@ -4721,20 +4756,20 @@ function mergeTRADepartures(liveRows, scheduledRows){
  return merged.sort((a,b)=>Number(a.minutes)-Number(b.minutes));
 }
 async function loadTRATimetable(id){
- const previous=traTimetableCache.get(id);
- if(previous?.loading)return;
- if(previous&&Date.now()-previous.time<(previous.available?5*60*1000:15*1000))return;
- const pending=fetch(ARRIVALS_WORKER+'/departures?station='+encodeURIComponent(id),{cache:'no-store'})
-  .then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()})
-   .then(data=>{
-   const time=Date.now();
-   const rows=(Array.isArray(data.departures)?data.departures:[]).map(a=>({...a,sourceType:'schedule',_arrivalAt:arrivalInstant({...a,sourceType:'schedule'},time,'tra')}));
-   return {rows,available:!!data.available,time};
-  })
-  .catch(()=>({rows:previous?.rows||[],available:false,time:Date.now()}));
+ const previous=traTimetableCache.get(id),key='schedule:'+id;
+ if(!railNetworkActive(id)||!railPollDue(key)||previous?.loading)return;
+ if(previous?.available&&Date.now()-previous.time<5*60*1000)return;
  traTimetableCache.set(id,{loading:true,rows:previous?.rows||[],available:!!previous?.available,time:Date.now()});
- const result=await pending;traTimetableCache.set(id,result);
- if(arrivalStationId()===id&&lastTRAData)renderArrivalBubble(lastTRAData,id);
+ let result;
+ try{
+  const data=await railFetchJSON(ARRIVALS_WORKER+'/departures?station='+encodeURIComponent(id));
+  const time=Date.now();
+  const rows=(Array.isArray(data.departures)?data.departures:[]).map(a=>({...a,sourceType:'schedule',_arrivalAt:arrivalInstant({...a,sourceType:'schedule'},time,'tra')}));
+  result={rows,available:!!data.available,time};
+ }catch{result={rows:previous?.rows||[],available:false,time:Date.now()}}
+ railPollRecord(key,result.available?'ok':'error');
+ traTimetableCache.set(id,result);
+ if(railNetworkActive(id)&&lastTRAData)renderArrivalBubble(lastTRAData,id);
 }
 
 function traSafeKey(a){return String(a.trainNo||'')+'|'+String(a.scheduled||'')+'|'+String(a.destination||'')}
@@ -4754,7 +4789,7 @@ function traStopsText(status,target){
  return lang==='zh'?'停靠站尚未確認':'Stops not verified';
 }
 async function verifyTraDeparture(row,id,target){
- if(!target||!row.trainNo||railTimingEngine.cachedStop(row,id,target))return;
+ if(!railNetworkActive(id)||Date.now()<railBlockedUntil||!target||!row.trainNo||railTimingEngine.cachedStop(row,id,target))return;
  const key=traSafeKey(row)+'|'+id+'|'+target;
  const old=traVerificationCache.get(key);
  if(old&&(old.pending||Date.now()-old.time<10*60*1000))return;
@@ -4770,7 +4805,7 @@ async function verifyTraDeparture(row,id,target){
  traVerificationCache.set(key,{pending,time:Date.now(),value:{status:'checking'}});
  const value=await pending;
  traVerificationCache.set(key,{time:Date.now(),value});
- if(arrivalStationId()===id&&lastTRAData&&traLegTarget(id)===target)renderArrivalBubble(lastTRAData,id);
+ if(railNetworkActive(id)&&lastTRAData&&traLegTarget(id)===target)renderArrivalBubble(lastTRAData,id);
 }
 let lastTRAData=null;
 function renderArrivalBubble(data,id){
@@ -4798,7 +4833,7 @@ function renderArrivalBubble(data,id){
   // Preserve unknown directions for stop checks only. Never substitute the opposite platform.
   visible=arrivals.filter(a=>!dir||arrivalDirection(a,'tra')===dir||arrivalDirection(a,'tra')===null);
   const scheduleState=traTimetableCache.get(id);
-  if(traExpanded&&scheduleState&&!scheduleState.loading&&!scheduleState.available&&Date.now()-scheduleState.time>=15000)void loadTRATimetable(id);
+  if(traExpanded&&scheduleState&&!scheduleState.loading&&!scheduleState.available&&railPollDue('schedule:'+id))void loadTRATimetable(id);
   // The compact card always uses a real live-board train. The expanded list
   // may include scheduled-only trains, clearly marked as such.
   const liveList=mergeTRADepartures(visible,[]);
@@ -4879,58 +4914,48 @@ function renderArrivalBubble(data,id){
 async function updateArrivalDisplay(force=false){
  const id=arrivalStationId(),st=stations.get(id);
  if(!id||!st){hideArrivalBubble();return}
- // Do not invalidate an active fetch: doing so can silently discard a valid
- // response and leave the popup showing an error indefinitely.
- if(arrivalInFlight.has(id))return;
- const entry=liveArrivalCache.get(id);
- if(!force&&entry&&Date.now()-entry.time<15000){
-  renderArrivalBubble(entry.data,id);
+ if(document.hidden||wrap.hidden)return;
+ const key='live:'+id,entry=liveArrivalCache.get(id);
+ // Reopening, changing language, manual retry and returning to the app
+ // all reuse the same station policy, including an in-flight request.
+ function showCached(){
+  if(entry?.data)renderArrivalBubble(entry.data,id);
+  else if(st.line==='tra'&&!arrivalInFlight.has(id))renderArrivalBubble({arrivals:[],_receivedAt:Date.now()},id);
+  else{bubbleHeading(id);if(!candidates.length)appendArrivalActions(id);}
+  arrivalFeedbackFromState(id);positionArrivalBubble();
+ }
+ if(arrivalInFlight.has(id)||!railNetworkActive(id)||!railPollDue(key)){
+  showCached();
   if(st.line==='tra')void loadTRATimetable(id);
   return;
  }
- const serial=++arrivalRequestSerial;
- arrivalInFlight.add(id);arrivalLastAttempt.set(id,Date.now());
- if(entry?.data){
-  if(!arrivalBubble.classList.contains('visible'))renderArrivalBubble(entry.data,id);
-  arrivalFeedback(id,'refreshing',entry.time);
- }else if(!arrivalBubble.classList.contains('visible')){
-  bubbleHeading(id);arrivalFeedback(id,'loading');positionArrivalBubble();
- }else arrivalFeedback(id,'loading');
+ arrivalInFlight.add(id);showCached();
  try{
   const mode=st.line==='tra'?'tra':(st.line==='lrt'?'lrt':'mrt');
-  const url=ARRIVALS_WORKER+'/arrivals?mode='+mode+'&station='+encodeURIComponent(id);
-  const response=await fetch(url,{cache:'no-store'});
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();if(!Array.isArray(data.arrivals))throw new Error('Invalid response');data._receivedAt=Date.now();
-  if(serial!==arrivalRequestSerial||arrivalStationId()!==id)return;
+  const data=await railFetchJSON(ARRIVALS_WORKER+'/arrivals?mode='+mode+'&station='+encodeURIComponent(id));
+  if(!Array.isArray(data.arrivals))throw Error('Invalid response');
+  data._receivedAt=Date.now();
   const previous=liveArrivalCache.get(id);
   if(st.line!=='tra'&&!data.arrivals.length&&previous?.data?.arrivals?.length&&Date.now()-previous.time<90000){
    arrivalLastResult.set(id,'empty');
-   renderArrivalBubble(previous.data,id);
   }else{
    arrivalLastResult.set(id,data.arrivals.length?'ok':'no-trains');
    liveArrivalCache.set(id,{time:Date.now(),data});
-   renderArrivalBubble(data,id);
   }
-  if(st.line==='tra')void loadTRATimetable(id);
- }catch(err){
-  if(serial!==arrivalRequestSerial||arrivalStationId()!==id)return;
-  arrivalLastResult.set(id,'error');
-  const saved=liveArrivalCache.get(id)?.data||(st.line==='tra'?lastTRAData:null);
-  if(saved){renderArrivalBubble(saved,id)}
-  else if(st.line==='tra'){
-   renderArrivalBubble({arrivals:[]},id);
-   void loadTRATimetable(id);
-  }else{
-   bubbleHeading(id);arrivalFeedback(id,'error');
-   if(!candidates.length)appendArrivalActions(id);
-   positionArrivalBubble();
-  }
+  railPollRecord(key,data.arrivals.length?'ok':'empty');
+ }catch{
+  arrivalLastResult.set(id,'error');railPollRecord(key,'error');
  }finally{
   arrivalInFlight.delete(id);
-  if(serial===arrivalRequestSerial&&arrivalStationId()===id){
-   arrivalFeedbackFromState(id);
-   positionArrivalBubble();
+  // Cache completed requests by station, even if the user switched away.
+  // Never render another station's data or reopen a closed popup.
+  if(arrivalStationId()===id&&!document.hidden&&!wrap.hidden){
+   const saved=liveArrivalCache.get(id)?.data;
+   if(saved)renderArrivalBubble(saved,id);
+   else if(st.line==='tra')renderArrivalBubble({arrivals:[],_receivedAt:Date.now()},id);
+   else{bubbleHeading(id);if(!candidates.length)appendArrivalActions(id);}
+   arrivalFeedbackFromState(id);positionArrivalBubble();
+   if(st.line==='tra')void loadTRATimetable(id);
   }
  }
 }
@@ -4951,7 +4976,7 @@ svg.addEventListener('click',e=>{
 // Close just the popup when tapping empty map space, not the selected route.
 svg.addEventListener('click',e=>{if(Date.now()-lastStationTouchAt<650)return;if(!e.target.closest('.station')&&inspectedArrivalStation){inspectedArrivalStation=null;++arrivalRequestSerial;hideArrivalBubble()}});
 // The on-screen countdown updates every 3 seconds without hitting the API.
-// TDX updates more slowly; the actual network refresh remains at 30 seconds.
+// Station-board refresh is at least 30 seconds; empty/error responses back off.
 window.setInterval(()=>{
  if(document.hidden||!arrivalStationId()||wrap.hidden||!arrivalBubble.classList.contains('visible'))return;
  arrivalBubble.querySelectorAll('.arrival-time[data-countdown-end]').forEach(el=>{
@@ -4959,20 +4984,16 @@ window.setInterval(()=>{
   el.textContent=remaining+(lang==='zh'?' 分':' min');
  });
  const id=arrivalStationId(),st=stations.get(id);
- if(st){
-  const elapsed=Date.now()-(arrivalLastAttempt.get(id)||0);
-  const previousResult=arrivalLastResult.get(id);
-  const refreshAfter=(previousResult==='error'||previousResult==='empty')?9000:(st.line==='tra'?30000:15000);
-  if(elapsed>=refreshAfter&&!arrivalInFlight.has(id))void updateArrivalDisplay(true);
- }
+ if(!railNetworkActive(id)||arrivalBubble.style.display==='none')return;
+ if(st&&railPollDue('live:'+id)&&!arrivalInFlight.has(id))void updateArrivalDisplay(true);
  if(st?.line==='tra'&&lastTRAData){
-  // Retry failed timetable fetches when the 15-second backoff has elapsed.
   const cached=traTimetableCache.get(id);
-  if(!cached||(!cached.loading&&!cached.available&&Date.now()-cached.time>=15000))void loadTRATimetable(id);
+  if(!cached||(!cached.loading&&!cached.available&&railPollDue('schedule:'+id)))void loadTRATimetable(id);
  }
 },3000);
-// Refresh is scheduled by the 3-second display ticker, with per-mode network intervals.
+// Returning to the foreground uses the same cooldown as every other trigger.
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&arrivalStationId())void updateArrivalDisplay(true)});
+window.addEventListener('online',()=>{if(arrivalStationId())void updateArrivalDisplay(true)});
 // Map-only mode is for Rail Map; the City Map remains unaffected.
 let mapOnlyMode=false;
 const mapOnlyEnter=document.getElementById('mapOnlyEnter'),mapOnlyExit=document.getElementById('mapOnlyExit');
